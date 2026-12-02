@@ -7,6 +7,6 @@
     "not_found_handling": "single-page-application"
   },
   "build": {
-    "command": "([ -d node_modules ] || (command -v bun >/dev/null 2>&1 && bun install --frozen-lockfile || npm install --legacy-peer-deps --no-audit --no-fund)) && npm run build"
+    "command": "bun install --frozen-lockfile && bun run build"
   }
 }

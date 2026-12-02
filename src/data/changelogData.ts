@@ -19,6 +19,28 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
+    version: '#20261203-0612',
+    dateLabel: '03/12/2026',
+    sections: [
+      {
+        category: 'improvements',
+        label: 'Cải tiến',
+        items: [
+          {
+            lead: 'Bắt buộc xác thực bằng Google trong quy tắc Firestore',
+            detail:
+              'Bổ sung kiểm tra sign_in_provider == google.com ngay trong Firestore Rules để đồng nhất hoàn toàn với đặc tả bảo mật.',
+          },
+          {
+            lead: 'Siết chặt CSP, chuẩn hóa bản dựng Bun & kiểm thử CI tự động',
+            detail:
+              'Gỡ unsafe-inline khỏi script-src trong tiêu đề bảo mật Cloudflare, thống nhất lệnh dựng bằng Bun frozen lockfile, thêm bộ kiểm thử tích hợp Firebase Emulator và GitHub Actions CI.',
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: '#20261203-0603',
     dateLabel: '03/12/2026',
     sections: [

@@ -10,6 +10,23 @@ Tất cả các thay đổi đáng chú ý của ứng dụng **Hướng dẫn V
 
 ---
 
+## [#20261203-0612] - 2026-12-03
+
+### Security (Bảo mật)
+- **Bắt buộc Google Sign-In provider trong `firestore.rules`:** Bổ sung `request.auth.token.firebase.sign_in_provider == 'google.com'` vào `isVerifiedUser()`, đảm bảo chỉ tài khoản đăng nhập bằng Google đã xác minh email mới được ghi dữ liệu.
+- **Siết chặt `Content-Security-Policy` (`public/_headers`):** Loại bỏ `'unsafe-inline'` khỏi `script-src` vì bản build Vite không sử dụng inline script.
+- **Tối giản thêm định danh trong chuỗi lỗi client (`src/firebase.ts`):** Loại bỏ UID thô và `tenantId` khỏi đối tượng lỗi serialize.
+- **Bổ sung `SECURITY.md`:** Công bố chính sách hỗ trợ phiên bản, mô hình bảo mật và quy trình báo cáo lỗ hổng qua GitHub Security Advisories.
+
+### Added (Tính năng mới)
+- **Bộ kiểm thử tích hợp Firestore Emulator (`tests/firestore.rules.test.ts` + `firebase.json`):** Bao phủ đầy đủ các kịch bản thực tế (chặn ẩn danh, email chưa xác minh, provider ngoài Google, giả mạo UID/tên/avatar, kiểm thử đồng thời giới hạn 15 giây, phản hồi cấp 2, key lượt thích, hồ sơ riêng tư và quyền kiểm duyệt của cả bootstrap admin lẫn `/admins/{uid}`).
+- **GitHub Actions CI (`.github/workflows/ci.yml`):** Tự động chạy kiểm tra TypeScript, ESLint Rules, unit tests, build production, báo cáo `bun audit` và kiểm thử Firestore Emulator trên mỗi push/PR vào `main`.
+
+### Changed (Cải tiến)
+- **Thống nhất pipeline bản dựng (`wrangler.jsonc`):** Dùng trực tiếp `bun install --frozen-lockfile && bun run build` theo `bun.lock` duy nhất.
+
+---
+
 ## [#20261203-0603] - 2026-12-03
 
 ### Security (Bảo mật)

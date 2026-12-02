@@ -1,0 +1,68 @@
+name: CI & Security Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Type-check, Rules Lint, Unit Tests & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies (frozen lockfile)
+        run: bun install --frozen-lockfile
+
+      - name: TypeScript check
+        run: bun run lint
+
+      - name: Firestore Security Rules ESLint
+        run: bun run lint:rules
+
+      - name: Run unit & security invariant tests
+        run: bun run test
+
+      - name: Build production bundle
+        run: bun run build
+
+      - name: Dependency vulnerability audit (advisory report)
+        run: bun audit || true
+
+  firestore-rules-emulator:
+    name: Firestore Rules Emulator Integration Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21 (for Firebase Emulator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies (frozen lockfile)
+        run: bun install --frozen-lockfile
+
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools
+
+      - name: Run Firestore Rules integration tests in Emulator
+        run: firebase emulators:exec --only firestore --project demo-thnckh-guide "npx tsx --test tests/firestore.rules.test.ts"

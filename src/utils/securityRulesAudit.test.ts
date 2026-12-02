@@ -8,9 +8,10 @@ const rules = fs.readFileSync(path.join(rootDir, 'firestore.rules'), 'utf8');
 const firebaseTs = fs.readFileSync(path.join(rootDir, 'src/firebase.ts'), 'utf8');
 const headersFile = fs.readFileSync(path.join(rootDir, 'public/_headers'), 'utf8');
 
-test('firestore.rules enforces default-deny catch-all and verified Google auth on writes', () => {
+test('firestore.rules enforces default-deny catch-all and verified Google Sign-In provider on writes (SEC-08)', () => {
   assert.match(rules, /match \/\{document=\*\*\}\s*\{\s*allow read, write: if false;/);
-  assert.match(rules, /function isVerifiedUser\(\)\s*\{\s*return isSignedIn\(\) && request\.auth\.token\.email_verified == true;/);
+  assert.match(rules, /request\.auth\.token\.email_verified == true/);
+  assert.match(rules, /request\.auth\.token\.firebase\.sign_in_provider == 'google\.com'/);
 });
 
 test('firestore.rules enforces atomic 15-second per-UID rate limit on comment creation (SEC-01)', () => {
@@ -46,13 +47,22 @@ test('src/firebase.ts does not log raw user or provider email PII in error handl
   assert.equal(firebaseTs.includes('auth.currentUser?.email ??'), false);
   assert.equal(firebaseTs.includes('email: provider.email'), false);
   assert.equal(firebaseTs.includes("console.error('Firestore Error: '"), false);
+  assert.equal(firebaseTs.includes('auth.currentUser?.tenantId'), false);
 });
 
-test('public/_headers defines CSP, HSTS, Referrer-Policy, Permissions-Policy, and nosniff (CFG-02)', () => {
+test('public/_headers defines strict CSP without script unsafe-inline, HSTS, Referrer-Policy, Permissions-Policy, and nosniff (CFG-02)', () => {
   assert.match(headersFile, /Content-Security-Policy:/);
+  const scriptSrc = headersFile.match(/script-src[^;]+/)?.[0] ?? '';
+  assert.ok(scriptSrc.length > 0);
+  assert.equal(scriptSrc.includes("'unsafe-inline'"), false);
   assert.match(headersFile, /Strict-Transport-Security:/);
   assert.match(headersFile, /X-Content-Type-Options:\s*nosniff/);
   assert.match(headersFile, /Referrer-Policy:/);
   assert.match(headersFile, /Permissions-Policy:/);
   assert.match(headersFile, /img-src[^;]*googleusercontent\.com/);
+});
+
+test('wrangler.jsonc uses unified Bun frozen-lockfile build command (CFG-01)', () => {
+  const wrangler = fs.readFileSync(path.join(rootDir, 'wrangler.jsonc'), 'utf8');
+  assert.ok(wrangler.includes('bun install --frozen-lockfile && bun run build'));
 });
