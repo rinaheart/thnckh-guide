@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="96" fill="#1B365D"/>
+  <rect x="44" y="44" width="424" height="424" rx="64" stroke="#E2E8F0" stroke-opacity="0.22" stroke-width="4"/>
+  <!-- Open Academic Book + Medical Cross Motif -->
+  <path d="M128 164C128 152.954 136.954 144 148 144H232C245.255 144 256 154.745 256 168V356C256 347.163 248.837 340 240 340H148C136.954 340 128 331.046 128 320V164Z" fill="#F8FAFC"/>
+  <path d="M384 164C384 152.954 375.046 144 364 144H280C266.745 144 256 154.745 256 168V356C256 347.163 263.163 340 272 340H364C375.046 340 384 331.046 384 320V164Z" fill="#E2E8F0"/>
+  <!-- Medical Cross on Left Page -->
+  <rect x="180" y="196" width="24" height="72" rx="4" fill="#1B365D"/>
+  <rect x="156" y="220" width="72" height="24" rx="4" fill="#1B365D"/>
+  <!-- Editorial Lines on Right Page -->
+  <rect x="284" y="198" width="68" height="12" rx="4" fill="#1B365D"/>
+  <rect x="284" y="226" width="54" height="10" rx="4" fill="#475569"/>
+  <rect x="284" y="250" width="64" height="10" rx="4" fill="#475569"/>
+  <rect x="284" y="274" width="44" height="10" rx="4" fill="#475569"/>
+  <!-- Subtle Footer Rule -->
+  <rect x="176" y="384" width="160" height="8" rx="4" fill="#93C5FD"/>
+</svg>

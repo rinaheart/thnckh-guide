@@ -1,0 +1,6 @@
+{
+  "name": "Hướng dẫn Viết Đề cương NCKH — ĐHYD Huế",
+  "description": "Hướng dẫn viết Báo cáo Đề cương Nghiên cứu khoa học, Bảng kiểm tự đánh giá 20 tiêu chí (v8.1) và công cụ hỗ trợ cho sinh viên Hệ Cao đẳng (ĐD, HS, DS, XN) Trường Đại học Y - Dược, Đại học Huế.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
