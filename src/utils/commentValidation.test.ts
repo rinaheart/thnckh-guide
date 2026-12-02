@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  COMMENT_COOLDOWN_SECONDS,
   COMMENT_MAX_LENGTH,
   buildReactionId,
   formatRelativeTimeVi,
@@ -9,24 +10,33 @@ import {
   validateCommentInput,
 } from './commentValidation.ts';
 
-test('sanitizeDisplayName strips email addresses to protect PII and enforces 80-char cap', () => {
+test('sanitizeDisplayName strips email addresses and overlong names to match Firestore token rules', () => {
   assert.equal(sanitizeDisplayName('student@gmail.com'), 'Người dùng Google');
+  assert.equal(sanitizeDisplayName('User <a@b.com>'), 'Người dùng Google');
   assert.equal(sanitizeDisplayName('   '), 'Người dùng Google');
-  assert.equal(sanitizeDisplayName('  Nguyễn   Văn A  '), 'Nguyễn Văn A');
-  assert.equal(sanitizeDisplayName('A'.repeat(120)).length, 80);
+  assert.equal(sanitizeDisplayName('  Nguyễn Văn A  '), 'Nguyễn Văn A');
+  assert.equal(sanitizeDisplayName('A'.repeat(120)), 'Người dùng Google');
 });
 
-test('sanitizePhotoUrl permits only https URLs within 500 characters', () => {
+test('sanitizePhotoUrl permits ONLY trusted Google avatar CDN https URLs within 500 chars', () => {
   assert.equal(
-    sanitizePhotoUrl('https://lh3.googleusercontent.com/a/avatar'),
-    'https://lh3.googleusercontent.com/a/avatar'
+    sanitizePhotoUrl('https://lh3.googleusercontent.com/a/avatar-id=s96-c'),
+    'https://lh3.googleusercontent.com/a/avatar-id=s96-c'
   );
-  assert.equal(sanitizePhotoUrl('http://insecure.example.com/a.png'), '');
+  // Blocks arbitrary third-party tracking hosts (SEC-07)
+  assert.equal(sanitizePhotoUrl('https://evil-tracker.example.com/pixel.png'), '');
+  assert.equal(sanitizePhotoUrl('https://googleusercontent.com.evil.com/a.png'), '');
+  assert.equal(sanitizePhotoUrl('https://lh3.googleusercontent.com/'), '');
+  assert.equal(sanitizePhotoUrl('http://lh3.googleusercontent.com/a/avatar'), '');
   assert.equal(sanitizePhotoUrl('javascript:alert(1)'), '');
-  assert.equal(sanitizePhotoUrl(`https://example.com/${'a'.repeat(500)}`), '');
+  assert.equal(
+    sanitizePhotoUrl(`https://lh3.googleusercontent.com/${'a'.repeat(500)}`),
+    ''
+  );
 });
 
 test('validateCommentInput enforces blueprint length bounds and sectionTag pattern', () => {
+  assert.equal(COMMENT_COOLDOWN_SECONDS, 15);
   assert.equal(validateCommentInput('a').valid, false);
   assert.equal(validateCommentInput('   ').valid, false);
   assert.equal(validateCommentInput('x'.repeat(COMMENT_MAX_LENGTH + 1)).valid, false);

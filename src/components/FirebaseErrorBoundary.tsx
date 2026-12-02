@@ -35,7 +35,10 @@ export class FirebaseErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error) {
-    console.error('Discussion boundary caught error:', error);
+    console.error('Discussion boundary caught error:', {
+      name: error.name || 'Error',
+      isQuotaError: isQuotaExceededError(error),
+    });
   }
 
   handleRetry = () => {

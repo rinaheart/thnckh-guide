@@ -19,7 +19,45 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '#20261202.2',
+    version: '#20261203-0603',
+    dateLabel: '03/12/2026',
+    sections: [
+      {
+        category: 'improvements',
+        label: 'Cải tiến',
+        items: [
+          {
+            lead: 'Chống spam bình luận bằng giới hạn 15 giây phía cơ sở dữ liệu',
+            detail:
+              'Đồng bộ nguyên tử thời điểm gửi bài theo từng tài khoản trong Firestore Rules kết hợp thông báo đếm chờ trên giao diện để ngăn gửi hàng loạt.',
+          },
+          {
+            lead: 'Khóa tên hiển thị & ảnh đại diện theo danh tính Google',
+            detail:
+              'Quy tắc Firestore đối chiếu tên hiển thị và ảnh đại diện trực tiếp với token Google đã xác thực, đồng thời chỉ chấp nhận nguồn ảnh chính thức của Google.',
+          },
+          {
+            lead: 'Tiêu đề bảo mật HTTP & gọn nhẹ gói phụ thuộc',
+            detail:
+              'Bổ sung cấu hình bảo mật tiêu đề HTTP (CSP, Referrer-Policy, Permissions-Policy) cho Cloudflare, dọn các thư viện không sử dụng và khóa bản dựng theo bun.lock.',
+          },
+        ],
+      },
+      {
+        category: 'fixes',
+        label: 'Sửa lỗi',
+        items: [
+          {
+            lead: 'Loại bỏ thông tin cá nhân khỏi nhật ký lỗi & đồng bộ quyền quản trị',
+            detail:
+              'Ẩn hoàn toàn địa chỉ email khỏi log lỗi trình duyệt và đồng bộ nhận diện tài khoản quản trị giữa giao diện với danh sách /admins trên Firestore.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    version: '#20261202-1950',
     dateLabel: '02/12/2026',
     sections: [
       {
@@ -63,7 +101,7 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
     ],
   },
   {
-    version: '#20261202',
+    version: '#20261202-1200',
     dateLabel: '02/12/2026',
     sections: [
       {
@@ -101,7 +139,7 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
     ],
   },
   {
-    version: '#20261201',
+    version: '#20261201-0900',
     dateLabel: '01/12/2026',
     sections: [
       {

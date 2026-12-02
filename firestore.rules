@@ -44,10 +44,36 @@ service cloud.firestore {
     }
 
     function isValidPhotoUrl(url) {
-      return url is string && url.size() <= 500 && (url == '' || url.matches('^https://.*'));
+      return url is string
+        && url.size() <= 500
+        && (
+          url == ''
+          || url.matches('^https://lh[0-9a-zA-Z\\-]*\\.googleusercontent\\.com/[^\\s]+$')
+        );
     }
 
-    // --- Validation Blueprints ---
+    function isAuthenticDisplayName(name) {
+      return name == 'Người dùng Google'
+        || (
+          'name' in request.auth.token
+          && request.auth.token.name is string
+          && request.auth.token.name.trim().size() >= 1
+          && request.auth.token.name.trim().size() <= 80
+          && !request.auth.token.name.trim().matches('.*@.*')
+          && name == request.auth.token.name.trim()
+        );
+    }
+
+    function isAuthenticPhotoUrl(url) {
+      return url == ''
+        || (
+          'picture' in request.auth.token
+          && request.auth.token.picture is string
+          && url == request.auth.token.picture
+        );
+    }
+
+    // --- Validation Blueprints (Pure Static Checks — Zero DB Reads) ---
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
@@ -58,10 +84,20 @@ service cloud.firestore {
         && data.displayName is string
         && data.displayName.size() >= 1
         && data.displayName.size() <= 80
-        && !data.displayName.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && !data.displayName.matches('.*@.*')
         && isValidPhotoUrl(data.photoURL)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidRateLimit(data, userId) {
+      return data.keys().hasAll(['uid', 'lastCommentAt'])
+        && data.keys().hasOnly(['uid', 'lastCommentAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.lastCommentAt is timestamp;
     }
 
     function isValidComment(data) {
@@ -106,7 +142,7 @@ service cloud.firestore {
         && data.displayName is string
         && data.displayName.size() >= 1
         && data.displayName.size() <= 80
-        && !data.displayName.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && !data.displayName.matches('.*@.*')
         && isValidPhotoUrl(data.photoURL)
         && data.authorRole is string
         && data.authorRole in ['member', 'admin']
@@ -149,6 +185,29 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
 
+    // --- Collection: /rateLimits/{userId} (Atomic per-UID 15s anti-spam cooldown) ---
+    match /rateLimits/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidRateLimit(incoming(), userId)
+        && incoming().lastCommentAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidRateLimit(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().lastCommentAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastCommentAt'])
+        && (isAdmin() || request.time >= existing().lastCommentAt + duration.value(15, 's'));
+
+      allow delete: if false;
+    }
+
     // --- Collection: /users/{userId} (Private per-UID profile, zero email stored) ---
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
@@ -158,6 +217,8 @@ service cloud.firestore {
         && isValidId(userId)
         && isOwner(userId)
         && isValidUserProfile(incoming(), userId)
+        && isAuthenticDisplayName(incoming().displayName)
+        && isAuthenticPhotoUrl(incoming().photoURL)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -165,6 +226,8 @@ service cloud.firestore {
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
         && isOwner(userId)
+        && isAuthenticDisplayName(incoming().displayName)
+        && isAuthenticPhotoUrl(incoming().photoURL)
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
@@ -191,6 +254,8 @@ service cloud.firestore {
         && isValidId(commentId)
         && isValidComment(incoming())
         && incoming().userId == request.auth.uid
+        && isAuthenticDisplayName(incoming().displayName)
+        && isAuthenticPhotoUrl(incoming().photoURL)
         && incoming().edited == false
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
@@ -198,6 +263,8 @@ service cloud.firestore {
           (incoming().authorRole == 'member' && incoming().status == 'published')
           || (isAdmin() && incoming().authorRole in ['member', 'admin'] && incoming().status in ['published', 'pending'])
         )
+        && existsAfter(/databases/$(database)/documents/rateLimits/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/rateLimits/$(request.auth.uid)).data.lastCommentAt == request.time
         && (
           incoming().parentId == ''
           || (
@@ -211,6 +278,8 @@ service cloud.firestore {
         && isValidId(commentId)
         && isValidComment(incoming())
         && incoming().userId == existing().userId
+        && incoming().displayName == existing().displayName
+        && incoming().photoURL == existing().photoURL
         && incoming().pagePath == existing().pagePath
         && incoming().parentId == existing().parentId
         && incoming().authorRole == existing().authorRole

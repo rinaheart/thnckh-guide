@@ -1,7 +1,6 @@
 import { User } from 'firebase/auth';
 import {
   Timestamp,
-  addDoc,
   collection,
   deleteDoc,
   doc,
@@ -13,6 +12,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   OperationType,
@@ -59,6 +59,33 @@ function toDateOrNull(value: unknown): Date | null {
     return value.toDate();
   }
   return null;
+}
+
+export interface AdminCapabilities {
+  isAdmin: boolean;
+  canListAll: boolean;
+}
+
+/**
+ * Resolves unified admin capabilities matching `firestore.rules`:
+ * - Bootstrapped admin email has full list & moderation access (0 DB reads).
+ * - Users listed in `/admins/{uid}` have moderation access verified via owner get().
+ */
+export async function checkUserAdminCapabilities(
+  user: User | null
+): Promise<AdminCapabilities> {
+  if (!user || !user.emailVerified) {
+    return { isAdmin: false, canListAll: false };
+  }
+  if (isAdminEmail(user.email)) {
+    return { isAdmin: true, canListAll: true };
+  }
+  try {
+    const adminSnap = await getDoc(doc(db, 'admins', user.uid));
+    return { isAdmin: adminSnap.exists(), canListAll: false };
+  } catch {
+    return { isAdmin: false, canListAll: false };
+  }
 }
 
 /**
@@ -188,19 +215,37 @@ export async function createComment(params: {
   content: string;
   sectionTag?: string;
   parentId?: string;
+  isAdminUser?: boolean;
 }): Promise<string> {
-  const { user, content, sectionTag = '', parentId = '' } = params;
+  const {
+    user,
+    content,
+    sectionTag = '',
+    parentId = '',
+    isAdminUser = false,
+  } = params;
   const check = validateCommentInput(content, sectionTag);
   if (!check.valid) {
     throw new Error(check.error || 'Nội dung bình luận không hợp lệ.');
   }
 
   const authorRole: CommentAuthorRole =
-    user.emailVerified && isAdminEmail(user.email) ? 'admin' : 'member';
+    user.emailVerified && (isAdminUser || isAdminEmail(user.email))
+      ? 'admin'
+      : 'member';
 
   const path = 'comments';
   try {
-    const docRef = await addDoc(collection(db, path), {
+    const commentRef = doc(collection(db, path));
+    const rateLimitRef = doc(db, 'rateLimits', user.uid);
+    const batch = writeBatch(db);
+
+    batch.set(rateLimitRef, {
+      uid: user.uid,
+      lastCommentAt: serverTimestamp(),
+    });
+
+    batch.set(commentRef, {
       pagePath: COMMENT_PAGE_PATH,
       sectionTag: check.sanitizedSectionTag,
       userId: user.uid,
@@ -214,7 +259,9 @@ export async function createComment(params: {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    return docRef.id;
+
+    await batch.commit();
+    return commentRef.id;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }

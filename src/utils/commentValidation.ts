@@ -6,6 +6,7 @@
 export const COMMENT_PAGE_PATH = 'guide' as const;
 export const COMMENT_MIN_LENGTH = 2;
 export const COMMENT_MAX_LENGTH = 1500;
+export const COMMENT_COOLDOWN_SECONDS = 15;
 export const DISPLAY_NAME_MAX_LENGTH = 80;
 export const PHOTO_URL_MAX_LENGTH = 500;
 export const SECTION_TAG_MAX_LENGTH = 64;
@@ -13,6 +14,7 @@ export const ID_MAX_LENGTH = 128;
 
 export const ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
 export const SECTION_TAG_PATTERN = /^[a-zA-Z0-9_-]*$/;
+export const TRUSTED_AVATAR_HOST_PATTERN = /^lh[0-9a-z-]*\.googleusercontent\.com$/i;
 
 export type CommentStatus = 'published' | 'pending' | 'hidden';
 export type CommentAuthorRole = 'member' | 'admin';
@@ -25,28 +27,39 @@ export interface CommentValidationResult {
 }
 
 /**
- * Ensures public display names never leak raw email addresses and strictly obey length bounds.
+ * Ensures public display names never leak raw email addresses and strictly match
+ * Firebase Auth token claim bounds enforced in `firestore.rules`.
  */
 export function sanitizeDisplayName(rawName?: string | null): string {
-  const cleaned = (rawName ?? '').replace(/\s+/g, ' ').trim();
-  if (!cleaned || cleaned.includes('@')) {
+  const trimmed = (rawName ?? '').trim();
+  if (!trimmed || trimmed.includes('@') || trimmed.length > DISPLAY_NAME_MAX_LENGTH) {
     return 'Người dùng Google';
   }
-  return cleaned.slice(0, DISPLAY_NAME_MAX_LENGTH);
+  return trimmed;
 }
 
 /**
- * Ensures photoURL is either empty or an https:// URL within 500 chars.
+ * Ensures photoURL is either empty or an https:// URL on Google's trusted avatar CDN
+ * within 500 chars (prevents arbitrary external image tracking / untrusted hosts).
  */
 export function sanitizePhotoUrl(rawUrl?: string | null): string {
   const cleaned = (rawUrl ?? '').trim();
   if (!cleaned || cleaned.length > PHOTO_URL_MAX_LENGTH) {
     return '';
   }
-  if (!cleaned.startsWith('https://')) {
+  try {
+    const parsed = new URL(cleaned);
+    if (
+      parsed.protocol !== 'https:' ||
+      !TRUSTED_AVATAR_HOST_PATTERN.test(parsed.hostname) ||
+      parsed.pathname.length <= 1
+    ) {
+      return '';
+    }
+    return cleaned;
+  } catch {
     return '';
   }
-  return cleaned;
 }
 
 /**

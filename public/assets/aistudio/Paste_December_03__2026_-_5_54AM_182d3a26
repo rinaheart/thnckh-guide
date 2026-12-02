@@ -1,0 +1,948 @@
+Đã xử lý trong 2m 22s
+
+### SECURITY AUDIT — `rinaheart/thnckh-guide`
+
+Phạm vi: Kiểm toán kiến trúc, chất lượng mã nguồn và bảo mật ứng dụng trên repository thực tế.
+
+Tôi sẽ áp dụng các nguyên tắc sau:
+
+* Kiểm tra source code và cấu hình thực tế, không kết luận chỉ dựa trên README.
+
+* Ưu tiên bằng chứng có thể đối chiếu đến file và dòng mã.
+
+* Phân biệt lỗ hổng đã xác nhận với rủi ro tiềm ẩn và khuyến nghị.
+
+* Không chỉnh sửa repository, không commit hoặc push thay đổi.
+
+* Không thực thi script chưa được xác minh, không thử nghiệm phá hoại hoặc tác động đến production.
+
+* Chỉ chấm điểm dựa trên phạm vi thực sự đã kiểm tra.
+
+Lưu ý: Đây là đánh giá bảo mật theo hướng source-code audit. Những nội dung cần kiểm chứng runtime, cấu hình triển khai thực tế hoặc quyền truy cập tài khoản sẽ được đánh dấu riêng.
+
+### 1\. Phase 1 — Repository reconnaissance
+
+Đã truy cập được repository công khai và lấy được cây thư mục đầy đủ của nhánh `main`.
+
+Snapshot kiểm toán:
+
+| Thuộc tính      | Giá trị                                   |
+| --------------- | ----------------------------------------- |
+| Repository      | rinaheart/thnckh-guide                    |
+| Visibility      | Public                                    |
+| Default branch  | main                                      |
+| Git tree SHA    | 23156f4f93001aabadc66454e8a902335e82f979  |
+| Kiến trúc       | Frontend SPA                              |
+| Ngôn ngữ chính  | TypeScript / TSX                          |
+| Frontend        | React 19                                  |
+| Build tool      | Vite 8                                    |
+| CSS             | Tailwind CSS 4                            |
+| Backend dữ liệu | Firebase Authentication + Cloud Firestore |
+| Hosting         | Cloudflare Workers Static Assets          |
+| PWA             | vite-plugin-pwa / Workbox                 |
+
+### 1.1. Cấu trúc thực tế
+
+Repository có các nhóm thành phần chính:
+
+```text
+thnckh-guide/
+├── .env.example
+├── .gitignore
+├── README.md
+├── CHANGELOG.md
+├── package.json
+├── bun.lock
+├── firebase-applet-config.json
+├── firebase-blueprint.json
+├── firestore.rules
+├── security_spec.md
+├── index.html
+├── vite.config.ts
+├── wrangler.jsonc
+├── public/
+│   ├── assets/
+│   └── downloads/
+└── src/
+    ├── App.tsx
+    ├── main.tsx
+    ├── firebase.ts
+    ├── config.ts
+    ├── components/
+    ├── data/
+    ├── hooks/
+    ├── services/
+    │   └── commentsService.ts
+    └── utils/
+        ├── commentValidation.ts
+        ├── rubricEngine.ts
+        ├── sampleSize.ts
+        └── search.ts
+```
+
+### 1.2. Nhận định kiến trúc ban đầu
+
+Dự án không có backend API truyền thống do nhóm phát triển tự quản lý. Frontend giao tiếp trực tiếp với Firebase.
+
+Luồng dữ liệu chính:
+
+```text
+Browser / PWA
+     |
+     v
+React Application
+     |
+     +------ LocalStorage
+     |       Checklist / Theme
+     |
+     +------ Firebase Authentication
+     |       Google Sign-In
+     |
+     +------ Cloud Firestore
+             |
+             +-- users
+             +-- comments
+             +-- reactions
+             +-- admins
+                     |
+                     v
+              Firestore Security Rules
+```
+
+Đây là kiến trúc phù hợp với một ứng dụng học tập quy mô nhỏ, nhưng đồng nghĩa với việc Firestore Security Rules là lớp kiểm soát truy cập quan trọng nhất. Không thể dựa vào việc ẩn nút chức năng trên React để bảo vệ dữ liệu.
+
+### 1.3. Một số điểm cần lưu ý ngay từ reconnaissance
+
+* `firebase-applet-config.json` được đưa lên repository. Firebase Web API Key và các thông tin nhận diện project không mặc nhiên là secret. Tuy nhiên, cần đánh giá khả năng lạm dụng project thông qua các API và cấu hình Firebase.
+
+* `firestore.rules` có triển khai default-deny. Đây là hướng thiết kế tốt, nhưng cần kiểm tra từng điều kiện `allow`.
+
+* Có `security_spec.md` và bộ kiểm thử Firestore Rules được giới thiệu trong README. Cần đối chiếu tính đầy đủ giữa đặc tả, rules và test thực tế.
+
+* `package.json` chứa một số dependency có vẻ không cần thiết đối với kiến trúc frontend hiện tại, cần kiểm tra import thực tế trước khi kết luận.
+
+* `wrangler.jsonc` có cấu hình cài dependency trong build command. Đây là điểm cần xem xét về tính tái lập và an toàn chuỗi cung ứng.
+
+### 2\. Phase 2 — Code quality & architecture audit
+
+### 2.1. Đánh giá sơ bộ
+
+| Hạng mục                 | Nhận định ban đầu                              |
+| ------------------------ | ---------------------------------------------- |
+| Separation of concerns   | Khá tốt: có components, services, hooks, utils |
+| Data access layer        | Có commentsService.ts                          |
+| Input validation         | Có module validation riêng                     |
+| Error handling           | Có Firebase Error Boundary                     |
+| Client-side persistence  | Có custom hook LocalStorage                    |
+| Authentication           | Firebase Google Sign-In                        |
+| Authorization            | Tập trung tại Firestore Rules                  |
+| Automated tests          | Có unit tests                                  |
+| Configuration management | Cần kiểm tra thêm                              |
+| Dependency hygiene       | Cần kiểm tra lockfile và import thực tế        |
+
+Chưa chấm điểm chất lượng ở giai đoạn này vì cần đọc sâu các luồng xử lý dữ liệu và phân quyền.
+
+### 3\. Phase 3 — Security audit
+
+### 3.1. Authentication và authorization
+
+Nhận định: Kiến trúc xác thực tương đối chặt chẽ. Các thao tác ghi dữ liệu được kiểm soát ở Firestore Rules thay vì chỉ dựa vào giao diện.
+
+Các cơ chế đã xác nhận trong `firestore.rules`:
+
+| Cơ chế                                 | Kết quả |
+| -------------------------------------- | ------- |
+| Default deny                           | Có      |
+| Kiểm tra Firebase Auth                 | Có      |
+| Yêu cầu email verified                 | Có      |
+| Kiểm tra UID người tạo                 | Có      |
+| Chống tự gán quyền admin               | Có      |
+| Bảo vệ trường dữ liệu bất biến         | Có      |
+| Phân biệt published / pending / hidden | Có      |
+| Kiểm tra quan hệ reply                 | Có      |
+| Chặn client tự ghi /admins             | Có      |
+
+Tuy nhiên, có một số vấn đề đáng chú ý.
+
+### 3.2. Finding SEC-01 — Thiếu giới hạn tốc độ ghi bình luận
+
+Medium — Potential vulnerability
+
+Location:
+
+* `firestore.rules:180–225`
+
+* `src/services/commentsService.ts`
+
+Bằng chứng:
+
+Quy tắc `allow create` yêu cầu người dùng đã xác minh email, kiểm tra cấu trúc dữ liệu, giới hạn độ dài nội dung và kiểm tra quan hệ phản hồi.
+
+Nhưng không có cơ chế giới hạn số lượng bình luận theo UID hoặc khoảng thời gian.
+
+Nguyên nhân:
+
+Firestore Security Rules kiểm soát quyền và cấu trúc dữ liệu, nhưng không cung cấp cơ chế rate limiting tổng quát theo người dùng.
+
+Tác động:
+
+Một tài khoản Google đã xác minh có thể gửi nhiều bình luận liên tục bằng cách gọi trực tiếp Firebase SDK, không cần thao tác qua giao diện React.
+
+Hệ quả có thể gồm:
+
+* Spam nội dung thảo luận.
+
+* Tăng số lượt ghi và đọc Firestore.
+
+* Tiêu hao hạn mức miễn phí.
+
+* Làm giảm khả năng sử dụng khu vực thảo luận.
+
+Khuyến nghị:
+
+Ưu tiên triển khai Cloudflare Worker làm lớp trung gian cho thao tác tạo bình luận, kết hợp:
+
+* Xác minh Firebase ID token phía server.
+
+* Giới hạn số request theo UID.
+
+* Giới hạn theo IP như một lớp bổ sung.
+
+* Kiểm tra nội dung và trạng thái tài khoản.
+
+* Chỉ cho phép tạo dữ liệu sau khi xác minh quyền.
+
+Không nên chỉ thêm debounce ở React vì có thể bỏ qua hoàn toàn bằng cách gọi API trực tiếp.
+
+### 3.3. Finding SEC-02 — Hard-code danh tính quản trị viên trong Security Rules
+
+Medium — Potential vulnerability / Design risk
+
+Location:
+
+* `firestore.rules:25–33`
+
+* `src/firebase.ts:32–37`
+
+Bằng chứng:
+
+Rules xác định quản trị viên khởi tạo thông qua email cố định, đồng thời hỗ trợ danh sách `/admins/{userId}`.
+
+Điều này tạo ra hai cơ chế phân quyền:
+
+* Bootstrap admin theo email.
+
+* Admin được cấp quyền thông qua document `/admins`.
+
+Nguyên nhân:
+
+Quyền quản trị gắn trực tiếp với một địa chỉ email được khai báo trong source code và Security Rules.
+
+Tác động:
+
+* Tài khoản bootstrap trở thành điểm kiểm soát đặc biệt.
+
+* Nếu tài khoản này bị chiếm quyền, kẻ tấn công có thể có quyền kiểm duyệt toàn bộ bình luận.
+
+* Việc thay đổi email quản trị cần cập nhật và triển khai lại Rules.
+
+* Khó quản lý vòng đời tài khoản quản trị nếu chỉ sử dụng cơ chế bootstrap.
+
+Đây không phải bằng chứng cho thấy tài khoản quản trị hiện tại đã bị xâm phạm.
+
+Khuyến nghị:
+
+Chuyển sang Firebase Custom Claims hoặc một cơ chế quản lý vai trò tập trung có quy trình cấp và thu hồi quyền rõ ràng.
+
+Có thể giữ bootstrap admin tạm thời trong giai đoạn chuyển đổi, nhưng cần có kế hoạch loại bỏ.
+
+### 3.4. Finding SEC-03 — Ghi thông tin định danh người dùng vào console
+
+Low — Confirmed privacy issue
+
+Location: `src/firebase.ts:49–78`
+
+Bằng chứng:
+
+Hàm `handleFirestoreError()` tạo đối tượng lỗi chứa:
+
+* Firebase UID.
+
+* Email tài khoản.
+
+* Trạng thái email đã xác minh.
+
+* Trạng thái anonymous.
+
+* Tenant ID.
+
+* Email từ provider.
+
+Sau đó đối tượng được ghi toàn bộ bằng `console.error()`.
+
+Tác động:
+
+Thông tin định danh có thể xuất hiện trong Developer Console, ảnh chụp màn hình khi hỗ trợ kỹ thuật hoặc hệ thống thu thập log nếu sau này tích hợp monitoring.
+
+Khuyến nghị:
+
+* Không log email và provider email.
+
+* Chỉ giữ operation, collection path và mã lỗi đã chuẩn hóa.
+
+* Không đưa thông tin xác thực hoặc định danh cá nhân vào thông báo lỗi phía client.
+
+Ví dụ:
+
+```ts
+console.error('Firestore operation failed', {
+  operationType,
+  path,
+  code: error instanceof FirebaseError
+    ? error.code
+    : 'unknown',
+});
+```
+
+Cần import `FirebaseError` từ `firebase/app` hoặc sử dụng cách nhận diện lỗi phù hợp với phiên bản SDK đang dùng.
+
+### 4\. Phase 3 tiếp tục — Data security và application security
+
+### 4.1. Firebase Web API Key
+
+Không phải lỗ hổng chỉ vì xuất hiện trong repository
+
+`firebase-applet-config.json` chứa cấu hình Firebase phía client.
+
+Với Firebase Web SDK, API Key thường được công khai trong ứng dụng. Không nên đánh giá đây là credential bí mật như Service Account Private Key.
+
+Tuy nhiên, cần kiểm tra độc lập:
+
+* Firebase API Key restrictions.
+
+* Authorized domains của Firebase Authentication.
+
+* Các API được phép sử dụng.
+
+* Firestore Security Rules.
+
+* Quota và cảnh báo sử dụng bất thường.
+
+Không phát hiện bằng chứng về Service Account Private Key trong các file cấu hình đã đọc. Điều này chưa chứng minh toàn bộ lịch sử Git không từng chứa secret.
+
+### 4.2. XSS và nội dung bình luận
+
+Các thành phần đã xác định:
+
+* `src/utils/commentValidation.ts`
+
+* `src/components/DiscussionSection.tsx`
+
+* `src/components/SectionComments.tsx`
+
+Cần phân biệt hai lớp:
+
+* Validation dữ liệu đầu vào.
+
+* Cách React render dữ liệu người dùng.
+
+React mặc định escape chuỗi khi render JSX. Vì vậy, việc bình luận chứa ký tự HTML không tự động tạo thành XSS.
+
+Không nên sử dụng regex loại bỏ HTML thay thế cho output encoding. Cần kiểm tra mọi điểm sử dụng `dangerouslySetInnerHTML`, URL và nội dung Markdown nếu có.
+
+### 4.3. PWA và Service Worker
+
+Trong `vite.config.ts`, dự án đã cấu hình `NetworkOnly` cho các endpoint Firebase Auth và Firestore.
+
+Đây là biện pháp hợp lý nhằm tránh cache dữ liệu xác thực và dữ liệu thảo luận.
+
+Cần kiểm tra thêm:
+
+* Service Worker có cache nhầm API response hay không.
+
+* Cache cũ có giữ tài liệu đã bị thay thế không.
+
+* Chính sách CSP và security headers tại hosting.
+
+* Phạm vi đăng ký Service Worker.
+
+Chưa có bằng chứng để xác nhận các header bảo mật HTTP đã được triển khai trên domain production.
+
+### 4.4. Finding SEC-04 — Có thể giả mạo tên hiển thị người bình luận
+
+Medium — Confirmed design weakness
+
+Location:
+
+* `firestore.rules` — hàm `isValidComment()`.
+
+* `firestore.rules` — quy tắc tạo comment.
+
+* `src/services/commentsService.ts` — hàm `createComment()`.
+
+Bằng chứng:
+
+Rules kiểm tra:
+
+* `userId` phải bằng UID trong Firebase Authentication.
+
+* `displayName` phải là chuỗi hợp lệ, không vượt quá 80 ký tự.
+
+* `displayName` không được có định dạng email.
+
+Nhưng Rules không xác minh `displayName` có thực sự tương ứng với tên trong Google Identity Token hay không.
+
+Tác động:
+
+Người dùng có thể bỏ qua giao diện React và gửi trực tiếp một payload hợp lệ với UID của chính họ nhưng sử dụng tên hiển thị giả.
+
+Điều này không cho phép họ chiếm quyền admin, nhưng có thể gây nhầm lẫn về danh tính người bình luận.
+
+Khuyến nghị:
+
+* Lấy tên hiển thị từ thông tin danh tính đã xác thực.
+
+* Xem xét sử dụng Firebase Auth token claim `name` khi phù hợp với provider và cấu hình.
+
+* Không xem `displayName` do client gửi lên là bằng chứng xác thực danh tính.
+
+* Giữ UID làm định danh tác giả thực tế.
+
+### 4.5. Finding SEC-05 — Lộ UID thông qua dữ liệu thảo luận công khai
+
+Low — Confirmed privacy exposure
+
+Location: `firestore.rules`, collection `/comments` và `/reactions`.
+
+Các document bình luận công khai chứa `userId`; collection reactions cũng cho phép đọc danh sách reaction công khai.
+
+UID không phải mật khẩu hay credential. Tuy nhiên, đây là định danh ổn định có thể được liên kết giữa nhiều bình luận và lượt thích.
+
+Khuyến nghị:
+
+Nếu không cần thiết phải công khai UID:
+
+* Chuyển sang public author ID riêng.
+
+* Hoặc tạo cấu trúc dữ liệu công khai chỉ chứa thông tin cần hiển thị.
+
+* Giữ liên kết UID trong vùng dữ liệu riêng tư.
+
+Mức độ ưu tiên thấp hơn việc kiểm soát spam và bảo vệ quyền quản trị.
+
+### 4.6. Finding SEC-06 — Cơ chế admin có sự không đồng bộ giữa frontend và backend
+
+Low — Confirmed architectural inconsistency
+
+Location:
+
+* `firestore.rules`: `isAdmin()` và `allow list` của `/comments`.
+
+* `src/firebase.ts`: `isAdminEmail()`.
+
+* `src/components/DiscussionSection.tsx`: xác định `isAdmin`.
+
+Có hai điểm không đồng bộ:
+
+* Firestore Rules chấp nhận admin thông qua `/admins/{uid}`.
+
+* Frontend chỉ nhận diện email bootstrap admin.
+
+Ngoài ra, quyền `list` comment ẩn trong Rules chỉ cho phép bootstrap admin, không sử dụng đầy đủ `isAdmin()`.
+
+Tác động:
+
+Tài khoản được cấp quyền qua `/admins` có thể có quyền thao tác trên document theo Rules nhưng không có trải nghiệm quản trị đầy đủ ở frontend.
+
+Khuyến nghị:
+
+Thống nhất một cơ chế quản lý vai trò. Frontend chỉ dùng quyền để điều khiển hiển thị giao diện; backend vẫn phải kiểm tra quyền độc lập.
+
+### 5\. Phase 4 — Automated security testing
+
+### 5.1. Phạm vi thực hiện được
+
+Trong phiên kiểm toán này, tôi đã đọc trực tiếp source code thông qua GitHub API. Chưa có bản checkout repository trong môi trường thực thi.
+
+| Công cụ             | Trạng thái    | Kết quả                             |
+| ------------------- | ------------- | ----------------------------------- |
+| Semgrep             | Chưa chạy     | Chưa có kết quả SAST                |
+| Gitleaks            | Chưa chạy     | Chưa quét toàn bộ Git history       |
+| Trivy               | Chưa chạy     | Chưa có dependency/container scan   |
+| OSV-Scanner         | Chưa chạy     | Chưa xác minh CVE                   |
+| npm audit           | Chưa chạy     | Chưa xác minh dependency advisories |
+| Bandit              | Không áp dụng | Không thấy mã Python                |
+| ESLint              | Chưa chạy     | Chưa xác nhận kết quả thực thi      |
+| TypeScript compiler | Chưa chạy     | Chưa xác nhận build/type-check      |
+| Firestore Emulator  | Chưa chạy     | Chưa kiểm thử trực tiếp Rules       |
+
+Không coi việc đọc cấu hình hoặc thấy test file trong repository là bằng chứng các bài kiểm thử đã chạy thành công.
+
+### 5.2. Những thiếu sót trong chiến lược kiểm thử
+
+Repository hiện có unit tests cho:
+
+* `commentValidation`.
+
+* `rubricEngine`.
+
+* `sampleSize`.
+
+Tuy nhiên, tôi chưa tìm thấy bộ kiểm thử tích hợp Firestore Rules bằng Firebase Emulator trong cây thư mục đã khảo sát.
+
+Đây là khoảng trống đáng quan tâm vì các quy tắc bảo mật quan trọng nhất nằm ở `firestore.rules`.
+
+Đề xuất bổ sung test cho các trường hợp:
+
+| Test case                             | Kết quả mong đợi |
+| ------------------------------------- | ---------------- |
+| Anonymous tạo comment                 | Denied           |
+| Email chưa xác minh tạo comment       | Denied           |
+| UID giả mạo                           | Denied           |
+| Tự gán authorRole=admin               | Denied           |
+| Tự thay đổi trạng thái comment        | Denied           |
+| Đọc profile người khác                | Denied           |
+| Đọc comment hidden khi chưa đăng nhập | Denied           |
+| Tạo reply cấp 2                       | Denied           |
+| Tạo reaction với ID sai               | Denied           |
+| User thường kiểm duyệt comment        | Denied           |
+| Bootstrap admin kiểm duyệt comment    | Allowed          |
+| Người dùng xóa comment của chính mình | Allowed          |
+
+Cần bổ sung thêm test cho admin được cấp quyền qua `/admins`, vì đây là trường hợp có sự không đồng bộ trong thiết kế hiện tại.
+
+### 6\. Phase 5 — Findings & Risk Classification
+
+### 6.1. Tổng hợp phát hiện
+
+Sau khi đối chiếu các luồng chính giữa frontend, Firestore Rules và cấu hình triển khai:
+
+| ID      | Vấn đề                                                     | Severity | Phân loại                        |
+| ------- | ---------------------------------------------------------- | -------- | -------------------------------- |
+| SEC-01  | Không có rate limiting cho bình luận                       | Medium   | Potential                        |
+| SEC-02  | Bootstrap admin gắn với email cố định                      | Medium   | Design risk                      |
+| SEC-03  | Log chứa thông tin định danh                               | Low      | Confirmed                        |
+| SEC-04  | Có thể giả mạo tên hiển thị                                | Medium   | Confirmed design weakness        |
+| SEC-05  | UID được công khai trong dữ liệu thảo luận                 | Low      | Confirmed                        |
+| SEC-06  | Frontend và backend không đồng bộ cơ chế admin             | Low      | Confirmed                        |
+| SEC-07  | Avatar chấp nhận URL HTTPS tùy ý                           | Low      | Confirmed privacy risk           |
+| CFG-01  | Build không khóa dependency bằng package manager tương ứng | Medium   | Confirmed configuration weakness |
+| CFG-02  | Chưa có cấu hình security headers trong repository         | Low      | Not verified in production       |
+| TEST-01 | Chưa có automated Firestore Rules integration tests        | Medium   | Confirmed testing gap            |
+
+Không phát hiện bằng chứng về một lỗ hổng Critical hoặc High trong những phần source đã kiểm tra. Điều này không đồng nghĩa ứng dụng không thể có lỗ hổng ở các phần chưa kiểm thử.
+
+### 6.2. Phân tích bổ sung các vấn đề cấu hình
+
+SEC-07 — URL avatar tùy ý
+
+`firestore.rules` chỉ yêu cầu `photoURL` là chuỗi HTTPS có độ dài giới hạn.
+
+Trong `DiscussionSection.tsx`, giá trị này được đưa trực tiếp vào thuộc tính `src` của ảnh.
+
+`referrerPolicy="no-referrer"` đã giảm nguy cơ rò rỉ URL trang nguồn, nhưng trình duyệt vẫn phải kết nối tới máy chủ chứa ảnh.
+
+Một người dùng có thể gửi URL ảnh từ máy chủ bên ngoài do họ kiểm soát. Khi bình luận được hiển thị, trình duyệt người xem sẽ gửi request tới máy chủ đó.
+
+Đây không phải SSRF phía server, nhưng tạo ra rủi ro tracking và yêu cầu kết nối ngoài không cần thiết.
+
+Khuyến nghị:
+
+* Chỉ sử dụng avatar lấy từ danh tính Google đã xác thực.
+
+* Kiểm tra hostname của URL.
+
+* Hoặc sử dụng avatar mặc định thay vì chấp nhận URL tùy ý.
+
+CFG-01 — Dependency installation chưa tái lập tốt
+
+`bun.lock` có trong repository, nhưng `package-lock.json` không xuất hiện trong cây thư mục.
+
+Trong khi đó, `wrangler.jsonc` sử dụng:
+
+```bash
+npm install --legacy-peer-deps --no-audit --no-fund
+```
+
+Đây là hai cơ chế quản lý dependency không đồng nhất.
+
+Tác động:
+
+* Build có thể cài phiên bản dependency khác nhau giữa các lần triển khai.
+
+* Không tận dụng được tính chất frozen lockfile của Bun.
+
+* Khó truy nguyên chính xác dependency đã được sử dụng trong một bản release.
+
+Khuyến nghị chọn một trong hai hướng:
+
+```bash
+# Hướng 1: Bun
+bun install --frozen-lockfile
+```
+
+Hoặc:
+
+```bash
+# Hướng 2: npm
+npm ci
+```
+
+Nếu chọn npm, cần commit `package-lock.json` và cập nhật quy trình triển khai tương ứng.
+
+CFG-02 — Security headers
+
+Trong cấu trúc repository đã kiểm tra, chưa thấy `_headers` hoặc cấu hình CSP tương đương.
+
+Cần xác minh trên domain triển khai thực tế trước khi kết luận thiếu header.
+
+Các header nên xem xét:
+
+| Header                    | Mục đích                           |
+| ------------------------- | ---------------------------------- |
+| Content-Security-Policy   | Hạn chế nguồn script và tài nguyên |
+| Strict-Transport-Security | Bắt buộc HTTPS                     |
+| X-Content-Type-Options    | Chống MIME sniffing                |
+| Referrer-Policy           | Hạn chế rò rỉ referrer             |
+| Permissions-Policy        | Giới hạn browser capabilities      |
+
+Đặc biệt, CSP phải tương thích với Firebase Authentication, Google Sign-In và Google Fonts.
+
+### 6.3. Dependency Security Report
+
+Các dependency khai báo trong `package.json`:
+
+| Dependency      | Version range khai báo | Nhận xét                                                    |
+| --------------- | ---------------------- | ----------------------------------------------------------- |
+| React           | ^19.0.1                | Frontend framework                                          |
+| React DOM       | ^19.0.1                | UI rendering                                                |
+| Vite            | ^8.3.0                 | Build tool                                                  |
+| TypeScript      | ^7.0.2                 | Type checking                                               |
+| Firebase        | ^13.4.0                | Auth và Firestore                                           |
+| Tailwind        | ^4.3.3                 | Styling                                                     |
+| vite-plugin-pwa | ^2.0.0                 | PWA / Workbox                                               |
+| Express         | ^4.21.2                | Chưa thấy backend Express trong kiến trúc hiện tại          |
+| dotenv          | ^17.2.3                | Cần xác minh mức độ sử dụng                                 |
+| @google/genai   | ^2.4.0                 | Chưa thấy luồng Gemini API trong các thành phần đã kiểm tra |
+| motion          | ^12.23.24              | Cần đối chiếu import thực tế                                |
+
+Đây là version range trong manifest, không phải xác nhận phiên bản đã cài đặt.
+
+Chưa có kết quả CVE scan. Không nên kết luận dependency an toàn hoặc tồn tại CVE nếu chưa đối chiếu phiên bản thực tế với advisory database.
+
+Một điểm cần lưu ý là `express`, `dotenv` và `@google/genai` không thể hiện vai trò rõ ràng trong kiến trúc SPA hiện tại. Nên rà soát dependency graph trước khi loại bỏ.
+
+### 7\. Phase 6 — Remediation Plan
+
+Tôi đề xuất chia việc khắc phục thành ba đợt.
+
+### Đợt 1 — Ưu tiên bảo mật dữ liệu và quyền truy cập
+
+Priority P1
+
+| ID     | Công việc        | Giải pháp                          | Regression risk |
+| ------ | ---------------- | ---------------------------------- | --------------- |
+| SEC-01 | Chống spam       | Rate limiting phía server          | Trung bình      |
+| SEC-02 | Chuẩn hóa admin  | Firebase Custom Claims             | Cao             |
+| SEC-03 | Làm sạch logging | Loại bỏ PII                        | Thấp            |
+| SEC-04 | Bảo vệ danh tính | Xác minh displayName từ Auth token | Thấp–Trung bình |
+
+Đối với SEC-01, nên giữ Firestore Rules làm lớp bảo vệ cuối cùng. Worker hoặc backend trung gian chỉ bổ sung kiểm soát tần suất, không thay thế Rules.
+
+### Đợt 2 — Hoàn thiện kiến trúc bảo mật
+
+Priority P2
+
+| ID      | Công việc                        | Giải pháp                       |
+| ------- | -------------------------------- | ------------------------------- |
+| SEC-05  | Giảm dữ liệu định danh công khai | Public author ID                |
+| SEC-06  | Đồng bộ admin                    | Dùng một nguồn quyền thống nhất |
+| SEC-07  | Kiểm soát avatar                 | Chỉ dùng URL đáng tin cậy       |
+| CFG-02  | Security headers                 | Cloudflare _headers             |
+| TEST-01 | Rules testing                    | Firebase Emulator               |
+
+### Đợt 3 — Supply chain và maintainability
+
+Priority P3
+
+* Thống nhất npm hoặc Bun.
+
+* Khóa dependency.
+
+* Kiểm tra và loại bỏ dependency không sử dụng.
+
+* Bổ sung dependency scanning định kỳ.
+
+* Bổ sung CI kiểm tra TypeScript, unit tests, Firestore Rules và build.
+
+* Thiết lập quy trình rà soát các thay đổi liên quan đến `firestore.rules`.
+
+### 7.1. Mẫu kiểm thử bảo mật Firestore Rules
+
+Có thể bổ sung Firebase Emulator với `@firebase/rules-unit-testing`.
+
+Ví dụ cấu trúc kiểm thử:
+
+```ts
+import {
+  assertFails,
+  assertSucceeds,
+} from '@firebase/rules-unit-testing';
+
+describe('Firestore authorization', () => {
+  it('denies anonymous comment creation', async () => {
+    const db = testEnv.unauthenticatedContext().firestore();
+
+    await assertFails(
+      setDoc(doc(db, 'comments', 'test-comment'), payload)
+    );
+  });
+
+  it('denies user impersonation', async () => {
+    const db = testEnv
+      .authenticatedContext('uid-A', {
+        email_verified: true,
+      })
+      .firestore();
+
+    await assertFails(
+      setDoc(doc(db, 'comments', 'test-comment'), {
+        ...payload,
+        userId: 'uid-B',
+      })
+    );
+  });
+});
+```
+
+Đây là ví dụ minh họa cách viết test, chưa được thực thi trên repository. Cần bổ sung setup `testEnv`, import, fixture và các claim phù hợp.
+
+### 7.2. Nguyên tắc không làm thay đổi kiến trúc quá mức
+
+Không đề xuất chuyển toàn bộ ứng dụng sang backend riêng.
+
+Kiến trúc hiện tại vẫn có thể giữ:
+
+```text
+React + Vite + PWA
+        |
+        +---- Firebase Authentication
+        |
+        +---- Firestore
+        |        |
+        |        +---- Security Rules
+        |
+        +---- Cloudflare Worker
+                 |
+                 +---- Rate Limiting
+                 +---- Optional moderation API
+```
+
+Chỉ bổ sung backend trung gian cho những thao tác thực sự cần kiểm soát bổ sung.
+
+### 8\. Phase 7 — Final Security Report
+
+### 8.1. Executive Summary
+
+### 76/100
+
+Provisional Security Score
+
+Source-code review — chưa bao gồm kết quả automated scanning và runtime penetration testing.
+
+### 0
+
+Critical / High confirmed
+
+### 5
+
+Medium-level findings / gaps
+
+### 5
+
+Low-level findings / gaps
+
+### 0
+
+Runtime tests completed
+
+Các số lượng trên là nhóm phát hiện và khoảng trống kiểm soát, không phải số lượng lỗ hổng khai thác đã xác nhận.
+
+Đánh giá tổng thể:
+
+Dự án có nền tảng kiến trúc khá tốt đối với một ứng dụng học tập quy mô nhỏ.
+
+Những điểm tích cực:
+
+* Không phụ thuộc vào backend tự triển khai để quản lý dữ liệu.
+
+* Firestore Rules có default-deny.
+
+* Có kiểm tra UID, email verification và tính toàn vẹn dữ liệu.
+
+* Có giới hạn kích thước nội dung.
+
+* Có kiểm soát quyền sửa và kiểm duyệt.
+
+* Không phát hiện việc lưu email trực tiếp trong dữ liệu comment theo thiết kế đã kiểm tra.
+
+* React render nội dung bình luận bằng JSX thông thường, không thấy dấu hiệu XSS trực tiếp trong luồng này.
+
+Những điểm cần cải thiện:
+
+* Chưa có rate limiting.
+
+* Quản lý quyền admin còn phụ thuộc email cố định.
+
+* Danh tính hiển thị chưa được xác thực độc lập với dữ liệu client.
+
+* Logging chứa PII.
+
+* Chưa có bộ kiểm thử Firestore Rules tích hợp.
+
+* Quy trình cài dependency chưa tái lập tốt.
+
+### 8.2. OWASP Top 10 Coverage
+
+| Nhóm OWASP                        | Đánh giá source code                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------ |
+| A01 Broken Access Control         | Có kiểm soát tốt, còn vấn đề admin                                                   |
+| A02 Cryptographic Failures        | Chưa thấy lỗi mã hóa trực tiếp; cần kiểm tra cấu hình triển khai                     |
+| A03 Injection                     | Chưa phát hiện bằng chứng trong các luồng đã kiểm tra                                |
+| A04 Insecure Design               | Có rủi ro spam và giả mạo danh tính hiển thị                                         |
+| A05 Security Misconfiguration     | Cần kiểm tra security headers và Firebase configuration                              |
+| A06 Vulnerable Components         | Chưa thực hiện CVE scan                                                              |
+| A07 Authentication Failures       | Firebase Auth tương đối tốt; cần cải thiện quản lý admin                             |
+| A08 Software Integrity Failures   | Cần cải thiện dependency locking và CI                                               |
+| A09 Logging & Monitoring Failures | Đã phát hiện logging PII; chưa xác minh monitoring                                   |
+| A10 SSRF                          | Không thấy backend thực hiện request theo URL người dùng trong kiến trúc đã kiểm tra |
+
+Lưu ý: Đây là đánh giá mức độ bao phủ theo source code, không phải chứng nhận tuân thủ OWASP.
+
+### 8.3. Security Risk Matrix
+
+| Rủi ro                      | Khả năng        | Tác động       | Ưu tiên |
+| --------------------------- | --------------- | -------------- | ------- |
+| Spam bình luận              | Trung bình–Cao  | Trung bình     | P1      |
+| Chiếm quyền bootstrap admin | Thấp–Trung bình | Cao            | P1      |
+| Giả mạo tên hiển thị        | Cao             | Trung bình     | P1      |
+| Lộ PII qua logging          | Trung bình      | Thấp           | P2      |
+| Lộ UID                      | Cao             | Thấp           | P3      |
+| URL avatar tracking         | Trung bình      | Thấp           | P3      |
+| Dependency drift            | Trung bình      | Trung bình     | P2      |
+| Thiếu kiểm thử Rules        | Cao             | Trung bình–Cao | P1      |
+
+### 8.4. Các vấn đề chưa thể xác minh
+
+Đây là những nội dung không nên đưa ra kết luận khi chưa có môi trường kiểm thử phù hợp.
+
+| Hạng mục                      | Lý do                                          |
+| ----------------------------- | ---------------------------------------------- |
+| Firebase API Key restrictions | Không có quyền truy cập Firebase Console       |
+| Authorized domains            | Không kiểm tra được cấu hình thực tế           |
+| Firestore production rules    | Chưa đối chiếu Rules đang deploy với source    |
+| Firestore quota               | Không có dữ liệu sử dụng thực tế               |
+| Cloudflare security headers   | Chưa kiểm tra response headers trên production |
+| Git history secrets           | Chưa thực hiện Gitleaks                        |
+| Dependency CVEs               | Chưa thực hiện OSV/npm audit                   |
+| Build integrity               | Chưa thực hiện build                           |
+| Firestore authorization       | Chưa chạy Firebase Emulator                    |
+| Google OAuth configuration    | Chưa kiểm tra OAuth Console                    |
+| Runtime XSS                   | Chưa thực hiện browser security testing        |
+| Rate limiting thực tế         | Chưa thử nghiệm trên môi trường staging        |
+
+### 9\. Kế hoạch triển khai khuyến nghị
+
+Tôi đề xuất thứ tự thực hiện như sau:
+
+* P1 — Bổ sung rate limiting
+
+    Giảm nguy cơ spam và lạm dụng Firestore.
+
+* P1 — Hoàn thiện mô hình quản trị viên
+
+    Chuyển sang Custom Claims hoặc một nguồn phân quyền thống nhất; loại bỏ bootstrap email sau khi chuyển đổi.
+
+* P1 — Bổ sung Firestore Rules tests
+
+    Đặc biệt kiểm tra quyền admin, dữ liệu riêng tư và các trường hợp giả mạo payload.
+
+* P1 — Xác thực danh tính hiển thị
+
+    Không tin tưởng `displayName` và `photoURL` do client tùy ý gửi.
+
+* P2 — Chuẩn hóa logging
+
+    Loại bỏ email và thông tin định danh không cần thiết.
+
+* P2 — Chuẩn hóa dependency management
+
+    Chọn Bun hoặc npm, khóa dependency và bổ sung CVE scanning.
+
+* P2 — Bổ sung security headers
+
+    Kiểm tra CSP, HSTS và các header liên quan trên Cloudflare.
+
+* P3 — Giảm public data exposure
+
+    Xem xét public author ID thay UID và kiểm soát nguồn avatar.
+
+### 10\. Đánh giá kiến trúc cuối cùng
+
+Tôi không khuyến nghị thay đổi framework hoặc chuyển ứng dụng sang kiến trúc backend riêng.
+
+Kiến trúc React + Vite + Firebase + Cloudflare Workers Static Assets hiện tại là hợp lý.
+
+Nên giữ nguyên:
+
+* React 19 và TypeScript.
+
+* Vite.
+
+* Firebase Authentication.
+
+* Cloud Firestore.
+
+* Firestore Security Rules.
+
+* PWA và LocalStorage.
+
+* Cloudflare Static Assets.
+
+Chỉ bổ sung các thành phần backend có mục đích rõ ràng khi thực sự cần thiết.
+
+Điểm cần ưu tiên nhất không phải là thay đổi công nghệ, mà là hoàn thiện kiểm soát quyền, kiểm soát lạm dụng và kiểm thử bảo mật.
+
+### 11\. Kết luận kiểm toán
+
+Có thể tiếp tục phát triển trên kiến trúc hiện tại
+
+Repository có nền tảng tốt, đặc biệt ở phần Firestore Security Rules. Không có bằng chứng trong source đã đọc cho thấy người dùng thông thường có thể tự cấp quyền quản trị hoặc đọc tùy ý dữ liệu hồ sơ của người khác.
+
+Tuy nhiên, chưa nên xem đây là một ứng dụng đã hoàn tất kiểm toán bảo mật vì còn thiếu kiểm thử Rules thực tế, kiểm tra dependency và xác minh cấu hình production.
+
+Khuyến nghị: Ưu tiên xử lý SEC-01, SEC-02, SEC-04 và TEST-01 trước khi mở rộng chức năng thảo luận cho số lượng người dùng lớn hơn.
+
+### Tài liệu source code đối chiếu
+
+* [Repository — thnckh-guide](https://github.com/rinaheart/thnckh-guide?utm_source=chatgpt.com)
+
+* [Firestore Security Rules](https://github.com/rinaheart/thnckh-guide/blob/main/firestore.rules?utm_source=chatgpt.com)
+
+* [Security Specification](https://github.com/rinaheart/thnckh-guide/blob/main/security_spec.md?utm_source=chatgpt.com)
+
+* [Firebase initialization](https://github.com/rinaheart/thnckh-guide/blob/main/src/firebase.ts?utm_source=chatgpt.com)
+
+* [Comments service](https://github.com/rinaheart/thnckh-guide/blob/main/src/services/commentsService.ts?utm_source=chatgpt.com)
+
+* [Comment validation](https://github.com/rinaheart/thnckh-guide/blob/main/src/utils/commentValidation.ts?utm_source=chatgpt.com)
+
+* [DiscussionSection](https://github.com/rinaheart/thnckh-guide/blob/main/src/components/DiscussionSection.tsx?utm_source=chatgpt.com)
+
+* [Dependency manifest](https://github.com/rinaheart/thnckh-guide/blob/main/package.json?utm_source=chatgpt.com)
+
+* [Vite configuration](https://github.com/rinaheart/thnckh-guide/blob/main/vite.config.ts?utm_source=chatgpt.com)
+
+* [Cloudflare configuration](https://github.com/rinaheart/thnckh-guide/blob/main/wrangler.jsonc?utm_source=chatgpt.com)
+
+Giới hạn cuối cùng: Báo cáo này là kết quả source-code audit trên snapshot nhánh `main`, chưa phải báo cáo pentest hoặc chứng nhận bảo mật production. Điểm 76/100 là đánh giá định tính phục vụ ưu tiên cải tiến, không phải điểm đo theo một bộ tiêu chuẩn chuẩn hóa.

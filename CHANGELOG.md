@@ -10,7 +10,22 @@ Tất cả các thay đổi đáng chú ý của ứng dụng **Hướng dẫn V
 
 ---
 
-## [#20261202.2] - 2026-12-02
+## [#20261203-0603] - 2026-12-03
+
+### Security (Bảo mật)
+- **Giới hạn tần suất gửi bình luận phía cơ sở dữ liệu (15 giây/lượt):** Bổ sung collection `/rateLimits/{userId}` ghi đồng bộ nguyên tử (`writeBatch` + `existsAfter`/`getAfter`) cùng thao tác tạo bình luận trong `firestore.rules`, ngăn spam ngay cả khi bỏ qua giao diện React.
+- **Chống giả mạo tên hiển thị & nguồn ảnh đại diện:** Ràng buộc `displayName` và `photoURL` trực tiếp theo Google Auth token (`request.auth.token.name`, `request.auth.token.picture`), giới hạn `photoURL` chỉ chấp nhận CDN ảnh đại diện chính thức của Google (`lh*.googleusercontent.com`) ở cả Firestore Rules và lớp hiển thị frontend.
+- **Loại bỏ email khỏi log lỗi phía trình duyệt:** Chuẩn hóa hàm xử lý lỗi Firestore và `FirebaseErrorBoundary` chỉ ghi mã lỗi và ngữ cảnh kỹ thuật, không ghi email tài khoản hay provider email vào console.
+- **Bổ sung tiêu đề bảo mật HTTP cho Cloudflare (`public/_headers`):** Thiết lập `Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy` và `Permissions-Policy` tương thích với Firebase Authentication, Cloud Firestore và Google Fonts.
+
+### Changed (Cải tiến)
+- **Đồng bộ nhận diện quyền quản trị viên:** Bổ sung `checkUserAdminCapabilities()` kiểm tra thống nhất cả tài khoản quản trị khởi tạo và danh sách `/admins/{uid}` trên Firestore.
+- **Dọn phụ thuộc dư & khóa bản dựng:** Gỡ các gói không sử dụng (`express`, `dotenv`, `@google/genai`, `motion`, `@types/express`), đồng bộ `bun.lock`, cập nhật lệnh build trên `wrangler.jsonc` ưu tiên `bun install --frozen-lockfile` và bổ sung script `npm test`, `npm run lint:rules`.
+- **Mở rộng bộ kiểm thử bảo mật tự động:** Nâng lên 22 bài kiểm thử (bao gồm kiểm tra bất biến `firestore.rules`, kiểm tra loại bỏ PII trong log, kiểm tra nguồn ảnh đại diện và kiểm tra `public/_headers`).
+
+---
+
+## [#20261202-1950] - 2026-12-02
 
 ### Added (Tính năng mới)
 - **Khu vực Thảo luận & Góp ý dùng chung:** Tích hợp hệ thống bình luận trực tiếp ở cuối cả 3 thẻ (**Hướng dẫn**, **Tự kiểm**, **Công cụ**) sử dụng Firebase Authentication (đăng nhập bằng Google, giữ kín địa chỉ email) và Cloud Firestore.
@@ -34,7 +49,7 @@ Tất cả các thay đổi đáng chú ý của ứng dụng **Hướng dẫn V
 
 ---
 
-## [#20261202] - 2026-12-02
+## [#20261202-1200] - 2026-12-02
 
 ### Added (Tính năng mới)
 - **Bảng tự kiểm hợp nhất 20 mục (3 nhóm):** Loại bỏ các mục trùng lặp, gộp thành 20 mục theo trình tự Nội dung (12 mục), Hình thức & TLTK (5 mục) và Thuyết trình (3 mục); hỗ trợ lọc nhanh mục chưa kiểm, chạm toàn hàng để đánh dấu và tự thu gọn ý phụ khi hoàn thành.
@@ -46,7 +61,7 @@ Tất cả các thay đổi đáng chú ý của ứng dụng **Hướng dẫn V
 
 ---
 
-## [#20261201] - 2026-12-01
+## [#20261201-0900] - 2026-12-01
 
 ### Added (Tính năng mới)
 - **Hướng dẫn viết Đề cương NCKH tương tác:** Đầy đủ Phần I (Nội dung), Phần II (Hình thức, trích dẫn Vancouver), mô phỏng trang bìa Phụ lục 1 và tải PDF hướng dẫn.

@@ -23,8 +23,10 @@ import {
 } from 'lucide-react';
 import { auth, googleProvider, isAdminEmail } from '../firebase';
 import {
+  AdminCapabilities,
   CommentRecord,
   ReactionRecord,
+  checkUserAdminCapabilities,
   createComment,
   deleteCommentById,
   editComment,
@@ -35,11 +37,13 @@ import {
   toggleLikeReaction,
 } from '../services/commentsService';
 import {
+  COMMENT_COOLDOWN_SECONDS,
   COMMENT_MAX_LENGTH,
   COMMENT_MIN_LENGTH,
   formatRelativeTimeVi,
   isQuotaExceededError,
   sanitizeDisplayName,
+  sanitizePhotoUrl,
 } from '../utils/commentValidation';
 import { getGuideTocEntries } from './GuideToc';
 
@@ -117,11 +121,17 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busyCommentId, setBusyCommentId] = useState<string | null>(null);
 
-  // Filter state
+  // Filter & rate-limit state
   const [filterTag, setFilterTag] = useState<string>('all');
   const [adminViewMode, setAdminViewMode] = useState<'all' | 'published' | 'hidden'>('all');
+  const [lastPostedAt, setLastPostedAt] = useState<number>(0);
+  const [adminCaps, setAdminCaps] = useState<AdminCapabilities>(() => ({
+    isAdmin: Boolean(auth.currentUser?.emailVerified && isAdminEmail(auth.currentUser.email)),
+    canListAll: Boolean(auth.currentUser?.emailVerified && isAdminEmail(auth.currentUser.email)),
+  }));
 
-  const isAdmin = Boolean(user?.emailVerified && isAdminEmail(user.email));
+  const isAdmin = adminCaps.isAdmin;
+  const canListAll = adminCaps.canListAll;
 
   const sectionOptions = useMemo(() => {
     return getGuideTocEntries().filter((e) => e.sectionId !== 'sec-thao-luan');
@@ -147,18 +157,27 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
     };
   }, []);
 
-  // Listen to Firebase Auth state
+  // Listen to Firebase Auth state and resolve unified admin capabilities
   useEffect(() => {
+    let active = true;
     const unsub = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
+
+      void checkUserAdminCapabilities(nextUser).then((caps) => {
+        if (active) setAdminCaps(caps);
+      });
+
       if (nextUser && nextUser.emailVerified) {
-        void syncUserProfile(nextUser).catch((err) => {
-          console.error('User profile sync error:', err);
+        void syncUserProfile(nextUser).catch(() => {
+          // Non-blocking profile sync failure is already logged without PII
         });
       }
     });
-    return () => unsub();
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   // Subscribe to comments & reactions once authReady is settled
@@ -168,7 +187,7 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
     setFatalError(null);
 
     const unsubComments = subscribeGuideComments(
-      isAdmin,
+      canListAll,
       (items) => {
         setComments(items);
         setLoading(false);
@@ -183,8 +202,8 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
       (items) => {
         setReactions(items);
       },
-      (err) => {
-        console.error('Reaction listener error:', err);
+      () => {
+        // Non-blocking reaction listener error is logged without PII in service layer
       }
     );
 
@@ -192,7 +211,7 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
       unsubComments();
       unsubReactions();
     };
-  }, [authReady, isAdmin]);
+  }, [authReady, canListAll]);
 
   // Propagate fatal Firestore errors to FirebaseErrorBoundary
   if (fatalError) {
@@ -317,9 +336,22 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
     }
   };
 
+  const getCooldownRemainingSeconds = (): number => {
+    if (isAdmin || lastPostedAt === 0) return 0;
+    const elapsedSec = Math.floor((Date.now() - lastPostedAt) / 1000);
+    return Math.max(0, COMMENT_COOLDOWN_SECONDS - elapsedSec);
+  };
+
   const handleCreateTopComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !user.emailVerified || submitting) return;
+    const waitSec = getCooldownRemainingSeconds();
+    if (waitSec > 0) {
+      setActionError(
+        `Vui lòng đợi ${waitSec} giây trước khi gửi bình luận tiếp theo.`
+      );
+      return;
+    }
     setSubmitting(true);
     setActionError(null);
     try {
@@ -327,7 +359,9 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
         user,
         content,
         sectionTag,
+        isAdminUser: isAdmin,
       });
+      setLastPostedAt(Date.now());
       if (filterTag !== 'all' && filterTag !== sectionTag) {
         setFilterTag('all');
       }
@@ -336,6 +370,10 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
     } catch (error) {
       if (isQuotaExceededError(error)) {
         setActionError('Hạn mức lưu trữ miễn phí trong ngày đã hết. Vui lòng thử lại vào ngày mai.');
+      } else if (error instanceof Error && error.message.includes('Missing or insufficient permissions')) {
+        setActionError(
+          `Bạn gửi quá nhanh (giới hạn ${COMMENT_COOLDOWN_SECONDS} giây/lượt) hoặc phiên đăng nhập cần làm mới.`
+        );
       } else if (error instanceof Error && !error.message.startsWith('{')) {
         setActionError(error.message);
       } else {
@@ -349,6 +387,13 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
   const handleCreateReply = async (e: React.FormEvent, parentId: string, parentTag: string) => {
     e.preventDefault();
     if (!user || !user.emailVerified || replySubmitting) return;
+    const waitSec = getCooldownRemainingSeconds();
+    if (waitSec > 0) {
+      setActionError(
+        `Vui lòng đợi ${waitSec} giây trước khi gửi phản hồi tiếp theo.`
+      );
+      return;
+    }
     setReplySubmitting(true);
     setActionError(null);
     try {
@@ -357,11 +402,17 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
         content: replyContent,
         sectionTag: parentTag,
         parentId,
+        isAdminUser: isAdmin,
       });
+      setLastPostedAt(Date.now());
       setReplyContent('');
       setReplyingToId(null);
     } catch (error) {
-      if (error instanceof Error && !error.message.startsWith('{')) {
+      if (error instanceof Error && error.message.includes('Missing or insufficient permissions')) {
+        setActionError(
+          `Bạn gửi quá nhanh (giới hạn ${COMMENT_COOLDOWN_SECONDS} giây/lượt) hoặc phiên đăng nhập cần làm mới.`
+        );
+      } else if (error instanceof Error && !error.message.startsWith('{')) {
         setActionError(error.message);
       } else {
         setActionError('Không gửi được phản hồi. Vui lòng thử lại.');
@@ -453,10 +504,11 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
 
   const renderAvatar = (displayName: string, photoURL: string, size: 'sm' | 'md' = 'md') => {
     const dim = size === 'sm' ? 'w-7 h-7 text-[11px]' : 'w-8 h-8 sm:w-9 sm:h-9 text-xs';
-    if (photoURL) {
+    const safePhotoUrl = sanitizePhotoUrl(photoURL);
+    if (safePhotoUrl) {
       return (
         <img
-          src={photoURL}
+          src={safePhotoUrl}
           alt=""
           referrerPolicy="no-referrer"
           className={`${dim} rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0`}
@@ -893,7 +945,7 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
               </select>
             </div>
 
-            {isAdmin && (
+            {canListAll && (
               <select
                 aria-label="Lọc trạng thái kiểm duyệt"
                 value={adminViewMode}

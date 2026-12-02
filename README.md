@@ -4,7 +4,7 @@
 
 - **Trang triển khai:** [https://decuong.tdy.io.vn/](https://decuong.tdy.io.vn/)
 - **Phiên bản tài liệu:** `#2026-12-01`
-- **Phiên bản ứng dụng:** `#20261202.2`
+- **Phiên bản ứng dụng:** `#20261203-0603`
 
 ![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
@@ -58,7 +58,7 @@
 
 ```text
 .
-├── public/                     # Tài nguyên tĩnh (icons PWA, file PDF hướng dẫn)
+├── public/                     # Tài nguyên tĩnh (icons PWA, PDF hướng dẫn, _headers bảo mật Cloudflare)
 ├── src/
 │   ├── components/             # Giao diện Hướng dẫn, Tự kiểm, Công cụ, Thảo luận, Modal
 │   ├── data/                   # Dữ liệu hướng dẫn, bảng tự kiểm, mẫu Vancouver, changelog
@@ -106,11 +106,11 @@ npm run preview
 ### Kiểm thử & Kiểm tra bảo mật Rules
 
 ```bash
-# Chạy toàn bộ kiểm thử đơn vị (cỡ mẫu, bảng tự kiểm, tìm kiếm, kiểm tra dữ liệu bình luận)
-npx tsx --test src/utils/rubricEngine.test.ts src/utils/sampleSize.test.ts src/utils/commentValidation.test.ts
+# Chạy toàn bộ kiểm thử đơn vị và kiểm tra bất biến bảo mật (22 tests)
+npm test
 
 # Kiểm tra cú pháp & lỗ hổng Firestore Security Rules
-npx eslint firestore.rules
+npm run lint:rules
 ```
 
 ---
@@ -121,9 +121,10 @@ npx eslint firestore.rules
 2. **Authorized domains:** Khi triển khai lên tên miền mới (ví dụ `decuong.tdy.io.vn`), thêm tên miền vào **Firebase Console → Authentication → Settings → Authorized domains** để đăng nhập Google hoạt động.
 3. **Quy tắc bảo mật (`firestore.rules`):**
    - Áp dụng mô hình mặc định từ chối (`default-deny`).
-   - Mọi thao tác ghi yêu cầu tài khoản Google đã xác minh email (`email_verified == true`).
-   - Khách chưa đăng nhập chỉ đọc được bình luận có trạng thái `published`; chặn hoàn toàn việc đọc danh sách hồ sơ cá nhân `/users` hoặc thu thập bình luận ẩn.
-   - Chặn lưu chuỗi định dạng email vào `displayName`, ép dấu thời gian máy chủ (`request.time`) và bảo vệ toàn vẹn khóa phản hồi 1 cấp / lượt thích.
+   - Mọi thao tác ghi yêu cầu tài khoản Google đã xác minh email (`email_verified == true`), ràng buộc `displayName` và `photoURL` theo Google Auth token và giới hạn ảnh đại diện trên CDN chính thức của Google (`lh*.googleusercontent.com`).
+   - Áp dụng giới hạn chống spam 15 giây/lượt bình luận theo từng UID bằng ghi đồng bộ nguyên tử vào `/rateLimits/{userId}`.
+   - Khách chưa đăng nhập chỉ đọc được bình luận có trạng thái `published`; chặn hoàn toàn việc đọc danh sách hồ sơ cá nhân `/users`, `/admins`, `/rateLimits` hoặc thu thập bình luận ẩn.
+   - Bổ sung tiêu đề bảo mật HTTP tại [`public/_headers`](./public/_headers) cho bản triển khai Cloudflare Workers Static Assets.
    - Xem chi tiết tại [`security_spec.md`](./security_spec.md) và [`firebase-blueprint.json`](./firebase-blueprint.json).
 
 ---

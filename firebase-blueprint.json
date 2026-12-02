@@ -183,6 +183,26 @@
         }
       },
       "required": ["uid"]
+    },
+    "CommentRateLimit": {
+      "title": "CommentRateLimit",
+      "description": "Per-UID server timestamp record updated atomically with comment creation to enforce a 15-second anti-spam cooldown in Firestore rules.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastCommentAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the user's most recent comment submission."
+        }
+      },
+      "required": ["uid", "lastCommentAt"]
     }
   },
   "firestore": {
@@ -201,6 +221,10 @@
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Read-only admin membership records; client writes are permanently denied."
+    },
+    "/rateLimits/{userId}": {
+      "schema": { "$ref": "#/entities/CommentRateLimit" },
+      "description": "Private per-UID anti-spam cooldown timestamp atomically synchronized during comment creation."
     }
   }
 }
