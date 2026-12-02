@@ -4,6 +4,7 @@ import { ChecklistView } from './components/ChecklistView';
 import { GuideTocDrawer } from './components/GuideToc';
 import { GuideView } from './components/GuideView';
 import { ActiveTab, Header } from './components/Header';
+import { ChangelogModal } from './components/ChangelogModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { SearchModal } from './components/SearchModal';
 import { ToolsView } from './components/ToolsView';
@@ -22,6 +23,7 @@ const CHECKLIST_STORAGE_KEY = 'thnckh_checklist_pure_v1_state';
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('guide');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [changelogOpen, setChangelogOpen] = useState(false);
   const [tocDrawerOpen, setTocDrawerOpen] = useState(false);
   const [desktopTocOpen, setDesktopTocOpen] = useState(true);
   const [activeSectionId, setActiveSectionId] = useState<string>(
@@ -173,9 +175,16 @@ export default function App() {
         </div>
       </main>
 
-      <footer className="no-print border-t border-slate-200/80 dark:border-slate-800/80 py-2.5 mt-6">
-        <div className="mx-auto max-w-[1320px] px-4 sm:px-6 text-center sm:text-right text-xs text-slate-600 dark:text-slate-400">
-          Cập nhật #{APP_META.updatedYmd}
+      <footer className="no-print border-t border-slate-200/80 dark:border-slate-800/80 py-1.5 mt-6">
+        <div className="mx-auto max-w-[1320px] px-4 sm:px-6 flex justify-center sm:justify-end">
+          <button
+            type="button"
+            onClick={() => setChangelogOpen(true)}
+            aria-label={`Cập nhật #${APP_META.updatedYmd} — xem nhật ký thay đổi`}
+            className="inline-flex items-center min-h-10 sm:min-h-8 px-2 text-xs text-slate-600 dark:text-slate-400 hover:text-[#1B365D] dark:hover:text-blue-400 hover:underline underline-offset-4 transition-colors cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B365D] dark:focus-visible:ring-blue-400"
+          >
+            Cập nhật #{APP_META.updatedYmd}
+          </button>
         </div>
       </footer>
 
@@ -190,6 +199,11 @@ export default function App() {
         isOpen={searchOpen}
         onClose={() => setSearchOpen(false)}
         onSelectHit={handleSelectSearchHit}
+      />
+
+      <ChangelogModal
+        isOpen={changelogOpen}
+        onClose={() => setChangelogOpen(false)}
       />
 
       <OfflineIndicator />
