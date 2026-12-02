@@ -128,60 +128,125 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
       </div>
 
       {/* Always-Pinned Overall Progress Bar at Top */}
-      <div
-        data-testid="pinned-progress-bar"
-        className="no-print sticky top-[101px] md:top-14 z-20 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm shadow-sm px-3.5 py-2.5 sm:px-5 sm:py-3 space-y-1.5"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex flex-wrap items-baseline gap-x-2 sm:gap-x-3 gap-y-0.5 min-w-0">
-            <span className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-              Tổng tiến độ:
-            </span>
-            <span
-              data-testid="overall-progress-label"
-              className="font-mono text-xs sm:text-sm font-bold tabular-nums text-[#1B365D] dark:text-blue-400 whitespace-nowrap"
+      <div className="no-print sticky top-[102px] md:top-[57px] z-20 -mx-3 px-3 sm:-mx-6 sm:px-6 pt-1.5 pb-1 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-sm">
+        <div
+          data-testid="pinned-progress-bar"
+          className={`rounded-xl border shadow-md transition-colors duration-200 px-3.5 py-2 sm:px-5 sm:py-2.5 ${
+            progress.overallPercent === 100
+              ? 'bg-emerald-800 dark:bg-emerald-950 border-emerald-700 dark:border-emerald-800 text-white shadow-emerald-950/15'
+              : 'bg-[#1B365D] dark:bg-slate-900 border-[#152B4A] dark:border-slate-700 text-white shadow-slate-950/15'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+            <div className="flex items-baseline gap-2 sm:gap-3 min-w-0">
+              <span
+                data-testid="overall-progress-percent"
+                className="font-mono text-lg sm:text-xl font-bold tabular-nums tracking-tight text-white leading-none shrink-0"
+              >
+                {progress.overallPercent}%
+              </span>
+
+              <span className="text-xs sm:text-[13px] text-blue-100 dark:text-slate-300 truncate">
+                <span className="font-semibold text-white">
+                  {progress.overallPercent === 100 ? 'Hoàn tất' : 'Tổng tiến độ'}
+                </span>
+                <span className="mx-1.5 text-blue-200/70 dark:text-slate-500" aria-hidden="true">
+                  ·
+                </span>
+                <span
+                  data-testid="overall-progress-label"
+                  className="font-mono font-medium tabular-nums text-blue-100 dark:text-slate-200"
+                >
+                  {progress.overallCompleted}/{progress.overallTotal} mục
+                </span>
+              </span>
+
+              <span className="hidden lg:inline text-xs text-blue-200/90 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                ({progress.quickCheckCompleted}/{progress.quickCheckTotal} nhanh ·{' '}
+                {progress.criteriaCompleted}/{progress.criteriaTotal} nội dung ·{' '}
+                {progress.pitfallsCompleted}/{progress.pitfallsTotal} lỗi ·{' '}
+                {progress.presentationCompleted}/{progress.presentationTotal} slide)
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleCopySummary}
+              aria-label="Sao chép kết quả rà soát"
+              className="inline-flex items-center justify-center gap-1.5 min-h-9 sm:min-h-8 px-2.5 sm:px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 active:bg-white/30 text-white text-xs font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
             >
-              {progress.overallCompleted}/{progress.overallTotal} mục ({progress.overallPercent}%)
-            </span>
-            <span className="hidden lg:inline text-xs text-slate-600 dark:text-slate-400 tabular-nums whitespace-nowrap">
-              · Nhanh {progress.quickCheckCompleted}/{progress.quickCheckTotal} · Nội dung{' '}
-              {progress.criteriaCompleted}/{progress.criteriaTotal} · Lỗi{' '}
-              {progress.pitfallsCompleted}/{progress.pitfallsTotal} · Slide{' '}
-              {progress.presentationCompleted}/{progress.presentationTotal}
-            </span>
+              {copiedSummary ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+                  <span>Đã chép</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Sao chép</span>
+                </>
+              )}
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={handleCopySummary}
-            className="inline-flex items-center justify-center gap-1.5 min-h-9 px-3 py-1 rounded-lg bg-[#1B365D] dark:bg-blue-600 text-white text-xs font-medium hover:bg-[#152B4A] dark:hover:bg-blue-500 transition-colors cursor-pointer shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B365D] dark:focus-visible:ring-blue-400"
-          >
-            {copiedSummary ? (
-              <>
-                <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Đã chép</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Sao chép</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        <div
-          className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"
-          role="progressbar"
-          aria-valuenow={progress.overallCompleted}
-          aria-valuemin={0}
-          aria-valuemax={progress.overallTotal}
-          aria-label="Tổng tiến độ rà soát đề cương"
-        >
+          {/* 4-Segment Proportional Track (Phần A · Phần B · L1–L5 · Slide) */}
           <div
-            className="h-full bg-[#1B365D] dark:bg-blue-500 transition-all duration-200"
-            style={{ width: `${progress.overallPercent}%` }}
-          />
+            className="mt-1.5 flex items-center gap-1 h-1.5 w-full"
+            role="progressbar"
+            aria-valuenow={progress.overallCompleted}
+            aria-valuemin={0}
+            aria-valuemax={progress.overallTotal}
+            aria-label="Tổng tiến độ rà soát đề cương"
+          >
+            {[
+              {
+                id: 'quick',
+                weight: progress.quickCheckTotal,
+                completed: progress.quickCheckCompleted,
+                total: progress.quickCheckTotal,
+                label: 'Phần A',
+              },
+              {
+                id: 'criteria',
+                weight: progress.criteriaTotal,
+                completed: progress.criteriaCompleted,
+                total: progress.criteriaTotal,
+                label: 'Phần B',
+              },
+              {
+                id: 'pitfalls',
+                weight: progress.pitfallsTotal,
+                completed: progress.pitfallsCompleted,
+                total: progress.pitfallsTotal,
+                label: 'Lỗi L1–L5',
+              },
+              {
+                id: 'presentation',
+                weight: progress.presentationTotal,
+                completed: progress.presentationCompleted,
+                total: progress.presentationTotal,
+                label: 'Slide',
+              },
+            ].map((seg) => {
+              const segPct = Math.round((seg.completed / seg.total) * 100);
+              const segDone = seg.completed === seg.total;
+              return (
+                <div
+                  key={seg.id}
+                  title={`${seg.label}: ${seg.completed}/${seg.total}`}
+                  style={{ flexGrow: seg.weight, flexBasis: 0 }}
+                  className="h-full rounded-full bg-white/20 overflow-hidden"
+                >
+                  <div
+                    className={`h-full rounded-full transition-all duration-200 ${
+                      segDone ? 'bg-emerald-400' : 'bg-sky-300 dark:bg-blue-400'
+                    }`}
+                    style={{ width: `${segPct}%` }}
+                  />
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
 
