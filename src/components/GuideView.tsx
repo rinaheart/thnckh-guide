@@ -485,32 +485,37 @@ export const GuideView: React.FC<GuideViewProps> = ({
                         </div>
                       )}
 
-                      {/* Special Block: Appendix 2 — Numbering Hierarchy Example */}
+                      {/* Special Block: Appendix 2 — Visual A4 Numbering Hierarchy Preview */}
                       {section.specialBlock === 'appendix-2' && (
-                        <div className="mt-5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60 p-6 sm:p-8 font-times">
-                          <div className="text-center space-y-1 mb-6">
-                            <p className="text-base font-bold text-slate-950 dark:text-slate-100">
-                              {APPENDIX_2_NUMBERING.chapterTitle}
-                            </p>
-                            <p className="text-base font-bold uppercase text-slate-950 dark:text-slate-100">
-                              {APPENDIX_2_NUMBERING.chapterHeading}
-                            </p>
-                          </div>
+                        <div className="mt-6 print-avoid-break">
+                          <div
+                            aria-label="Mô phỏng trang khổ A4 ví dụ đánh số đề mục theo Phụ lục 2"
+                            className="mx-auto max-w-[540px] aspect-[210/297] rounded-md border border-slate-300 dark:border-slate-700 bg-white text-slate-950 shadow-sm pt-[11%] pb-[10%] pl-[12%] pr-[7%] sm:pt-[11.8%] sm:pb-[10.1%] sm:pl-[16.7%] sm:pr-[9.5%] font-times flex flex-col justify-start overflow-hidden"
+                          >
+                            <div className="text-center space-y-1 sm:space-y-1.5 text-[clamp(10.5px,2.7vw,16px)] leading-snug">
+                              <p className="font-bold text-slate-950">
+                                {APPENDIX_2_NUMBERING.chapterTitle}
+                              </p>
+                              <p className="font-bold uppercase text-slate-950 whitespace-nowrap">
+                                {APPENDIX_2_NUMBERING.chapterHeading}
+                              </p>
+                            </div>
 
-                          <ul className="space-y-2 text-[16px] text-slate-900 dark:text-slate-200 max-w-md mx-auto">
-                            {APPENDIX_2_NUMBERING.items.map((item) => (
-                              <li
-                                key={item.text}
-                                className={
-                                  item.level === 2
-                                    ? 'font-bold'
-                                    : 'font-normal pl-5 text-slate-800 dark:text-slate-300'
-                                }
-                              >
-                                {item.text}
-                              </li>
-                            ))}
-                          </ul>
+                            <ul className="mt-4 sm:mt-7 space-y-1.5 sm:space-y-3 text-left text-[clamp(10px,2.6vw,15.5px)] leading-snug text-slate-950">
+                              {APPENDIX_2_NUMBERING.items.map((item) => (
+                                <li
+                                  key={item.text}
+                                  className={
+                                    item.level === 2
+                                      ? 'font-bold'
+                                      : 'font-normal'
+                                  }
+                                >
+                                  {item.text}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
                         </div>
                       )}
 

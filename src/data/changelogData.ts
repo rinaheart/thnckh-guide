@@ -43,6 +43,11 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
         label: 'Cải tiến',
         items: [
           {
+            lead: 'Mô phỏng trang A4 cho Phụ lục 2',
+            detail:
+              'Trình bày Phụ lục 2 trên khung khổ giấy A4 giống Phụ lục 1, căn trái toàn bộ các mục 2.x. và tiểu mục 2.x.x. đúng theo bản PDF gốc.',
+          },
+          {
             lead: 'Thanh tiến độ gọn trên di động',
             detail:
               'Tối ưu bố cục một hàng trên màn hình nhỏ (360px–390px) và bổ sung nền che khi cuộn để nội dung phía sau không bị ló qua góc bo.',
