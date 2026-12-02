@@ -1,0 +1,258 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'rinaheart@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidPhotoUrl(url) {
+      return url is string && url.size() <= 500 && (url == '' || url.matches('^https://.*'));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && !data.displayName.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && isValidPhotoUrl(data.photoURL)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll([
+          'pagePath',
+          'sectionTag',
+          'userId',
+          'displayName',
+          'photoURL',
+          'authorRole',
+          'content',
+          'parentId',
+          'status',
+          'edited',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'pagePath',
+          'sectionTag',
+          'userId',
+          'displayName',
+          'photoURL',
+          'authorRole',
+          'content',
+          'parentId',
+          'status',
+          'edited',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.pagePath is string
+        && data.pagePath == 'guide'
+        && data.pagePath.size() >= 1
+        && data.pagePath.size() <= 40
+        && data.pagePath.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.sectionTag is string
+        && data.sectionTag.size() <= 64
+        && data.sectionTag.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && !data.displayName.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && isValidPhotoUrl(data.photoURL)
+        && data.authorRole is string
+        && data.authorRole in ['member', 'admin']
+        && data.content is string
+        && data.content.size() >= 2
+        && data.content.size() <= 1500
+        && data.parentId is string
+        && data.parentId.size() <= 128
+        && data.parentId.matches('^$|^[a-zA-Z0-9_\\-]+$')
+        && data.status is string
+        && data.status in ['published', 'pending', 'hidden']
+        && data.edited is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReaction(data, reactionId) {
+      return data.keys().hasAll(['commentId', 'pagePath', 'userId', 'type', 'createdAt'])
+        && data.keys().hasOnly(['commentId', 'pagePath', 'userId', 'type', 'createdAt'])
+        && data.commentId is string
+        && isValidId(data.commentId)
+        && data.pagePath is string
+        && data.pagePath == 'guide'
+        && data.pagePath.size() >= 1
+        && data.pagePath.size() <= 40
+        && data.pagePath.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.type is string
+        && data.type == 'like'
+        && data.createdAt is timestamp
+        && data.createdAt == request.time
+        && reactionId == data.commentId + '_' + request.auth.uid;
+    }
+
+    // --- Collection: /admins/{userId} (Server/Console-managed only) ---
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isBootstrappedAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Collection: /users/{userId} (Private per-UID profile, zero email stored) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().uid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && isOwner(userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // --- Collection: /comments/{commentId} ---
+    match /comments/{commentId} {
+      allow get: if isValidId(commentId) && (
+        existing().status == 'published'
+        || (isVerifiedUser() && existing().userId == request.auth.uid)
+        || isAdmin()
+      );
+
+      // Secure list query: unauthenticated visitors MUST query status == 'published'.
+      // No get()/exists() calls inside allow list (cost-optimization clause).
+      allow list: if existing().status == 'published'
+        || (isVerifiedUser() && existing().userId == request.auth.uid)
+        || isBootstrappedAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(commentId)
+        && isValidComment(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().edited == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().authorRole == 'member' && incoming().status == 'published')
+          || (isAdmin() && incoming().authorRole in ['member', 'admin'] && incoming().status in ['published', 'pending'])
+        )
+        && (
+          incoming().parentId == ''
+          || (
+            exists(/databases/$(database)/documents/comments/$(incoming().parentId))
+            && get(/databases/$(database)/documents/comments/$(incoming().parentId)).data.status == 'published'
+            && get(/databases/$(database)/documents/comments/$(incoming().parentId)).data.parentId == ''
+          )
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(commentId)
+        && isValidComment(incoming())
+        && incoming().userId == existing().userId
+        && incoming().pagePath == existing().pagePath
+        && incoming().parentId == existing().parentId
+        && incoming().authorRole == existing().authorRole
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Owner edits their own published comment (locked once hidden)
+          (
+            existing().userId == request.auth.uid
+            && existing().status == 'published'
+            && incoming().status == existing().status
+            && incoming().edited == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['content', 'sectionTag', 'edited', 'updatedAt'])
+          )
+          // Action 2: Admin moderates comment status
+          || (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(commentId)
+        && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- Collection: /reactions/{reactionId} ---
+    match /reactions/{reactionId} {
+      allow get: if isValidId(reactionId) && existing().type == 'like' && existing().pagePath == 'guide';
+      allow list: if existing().type == 'like' && existing().pagePath == 'guide';
+
+      allow create: if isVerifiedUser()
+        && isValidId(reactionId)
+        && isValidReaction(incoming(), reactionId)
+        && exists(/databases/$(database)/documents/comments/$(incoming().commentId))
+        && get(/databases/$(database)/documents/comments/$(incoming().commentId)).data.status == 'published';
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(reactionId)
+        && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}

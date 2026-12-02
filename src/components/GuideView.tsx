@@ -212,8 +212,11 @@ export const GuideView: React.FC<GuideViewProps> = ({
           <div className="mx-auto max-w-[74ch] bg-white dark:bg-slate-900/70 rounded-xl border border-slate-200 dark:border-slate-800 px-4 py-5 sm:px-10 sm:py-11">
             {/* Institutional Masthead */}
             <div className="pb-8 border-b border-slate-200 dark:border-slate-800">
-              <h1 className="font-serif text-lg sm:text-[22px] font-bold text-slate-950 dark:text-slate-50 leading-tight tracking-tight text-balance">
-                {GUIDE_INTRO.title}
+              <h1 className="font-serif text-[clamp(15.5px,4.3vw,22px)] sm:text-[22px] font-bold text-slate-950 dark:text-slate-50 leading-snug tracking-tight">
+                <span className="whitespace-nowrap">Hướng dẫn</span>{' '}
+                <span className="whitespace-nowrap">viết</span>{' '}
+                <span className="whitespace-nowrap">báo cáo</span>{' '}
+                <span className="whitespace-nowrap">đề cương NCKH</span>
               </h1>
 
               <p className="mt-2.5 text-base sm:text-lg font-medium text-[#1B365D] dark:text-blue-400">
@@ -226,28 +229,30 @@ export const GuideView: React.FC<GuideViewProps> = ({
               </div>
 
               {/* Primary Document Actions */}
-              <div className="no-print mt-5 flex flex-wrap items-center gap-2.5">
-                <a
-                  href={APP_META.guidePdfUrl}
-                  download="Huong-dan-viet-De-cuong-NCKH-SV-2026.pdf"
-                  aria-label="Tải PDF hướng dẫn để in"
-                  className="inline-flex items-center justify-center gap-2 min-h-11 sm:min-h-10 px-4 py-2 rounded-lg bg-[#1B365D] dark:bg-blue-600 text-white text-sm font-medium hover:bg-[#152B4A] dark:hover:bg-blue-500 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B365D] dark:focus-visible:ring-blue-400 focus-visible:ring-offset-2"
-                >
-                  <FileDown className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Tải PDF</span>
-                </a>
+              <div className="no-print mt-5 flex flex-col items-center gap-2.5">
+                <div className="grid grid-cols-2 gap-2.5 w-full max-w-[300px]">
+                  <a
+                    href={APP_META.guidePdfUrl}
+                    download="Huong-dan-viet-De-cuong-NCKH-SV-2026.pdf"
+                    aria-label="Tải PDF hướng dẫn để in"
+                    className="inline-flex items-center justify-center gap-2 w-full min-h-11 sm:min-h-10 px-4 py-2 rounded-lg border border-transparent bg-[#1B365D] dark:bg-blue-600 text-white text-sm font-medium hover:bg-[#152B4A] dark:hover:bg-blue-500 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B365D] dark:focus-visible:ring-blue-400 focus-visible:ring-offset-2"
+                  >
+                    <FileDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Tải PDF</span>
+                  </a>
 
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  aria-label="In tài liệu"
-                  className="inline-flex items-center justify-center gap-2 min-h-11 sm:min-h-10 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B365D] dark:focus-visible:ring-blue-400"
-                >
-                  <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>In</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    aria-label="In tài liệu"
+                    className="inline-flex items-center justify-center gap-2 w-full min-h-11 sm:min-h-10 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B365D] dark:focus-visible:ring-blue-400"
+                  >
+                    <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>In</span>
+                  </button>
+                </div>
 
-                <div className="sm:hidden">
+                <div className="sm:hidden empty:hidden">
                   <PWAInstallButton />
                 </div>
               </div>

@@ -130,16 +130,9 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({
     <div className="mx-auto max-w-4xl px-3 sm:px-6 py-3.5 sm:py-6 lg:py-8 space-y-4 sm:space-y-5">
       {/* Compact Header */}
       <div className="space-y-1.5">
-        <p className="text-xs text-slate-600 dark:text-slate-400">
-          <span>Lộ trình rà soát 20 mục</span>
-          <span className="mx-1.5" aria-hidden="true">
-            ·
-          </span>
-          <span>Lưu tự động trên thiết bị</span>
-        </p>
-
-        <h1 className="font-serif text-lg sm:text-[22px] font-bold text-slate-950 dark:text-slate-50 leading-tight text-balance">
-          Bảng tự kiểm Đề cương NCKH
+        <h1 className="font-serif text-[clamp(17px,4.6vw,22px)] sm:text-[22px] font-bold text-slate-950 dark:text-slate-50 leading-snug tracking-tight">
+          <span className="whitespace-nowrap">Bảng tự kiểm</span>{' '}
+          <span className="whitespace-nowrap">Đề cương NCKH</span>
         </h1>
 
         <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed max-w-3xl">

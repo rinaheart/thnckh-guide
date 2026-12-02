@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { APP_META } from './config';
 import { ChecklistView } from './components/ChecklistView';
+import { FirebaseErrorBoundary } from './components/FirebaseErrorBoundary';
 import { GuideTocDrawer } from './components/GuideToc';
 import { GuideView } from './components/GuideView';
 import { ActiveTab, Header } from './components/Header';
@@ -17,6 +18,12 @@ import {
   evaluateChecklist,
 } from './utils/rubricEngine';
 import { SearchHit } from './utils/search';
+
+const DiscussionSection = React.lazy(() =>
+  import('./components/DiscussionSection').then((m) => ({
+    default: m.DiscussionSection,
+  }))
+);
 
 const CHECKLIST_STORAGE_KEY = 'thnckh_checklist_pure_v1_state';
 
@@ -110,6 +117,11 @@ export default function App() {
   };
 
   const handleOpenGuideSection = (sectionId: string) => {
+    if (sectionId === 'sec-thao-luan') {
+      window.history.replaceState(null, '', '#sec-thao-luan');
+      scrollToElementId('sec-thao-luan');
+      return;
+    }
     setActiveTab('guide');
     setActiveSectionId(sectionId);
     window.history.replaceState(null, '', `#${sectionId}`);
@@ -172,6 +184,51 @@ export default function App() {
           )}
 
           {activeTab === 'tools' && <ToolsView />}
+        </div>
+
+        {/* Shared Discussion & Feedback Section visible across all 3 views */}
+        <div
+          className={`no-print ${
+            activeTab === 'guide'
+              ? 'mx-auto max-w-[1320px] px-2.5 sm:px-6 pb-4 sm:pb-8'
+              : activeTab === 'checklist'
+                ? 'mx-auto max-w-4xl px-3 sm:px-6 pb-4 sm:pb-8'
+                : 'mx-auto max-w-5xl px-3 sm:px-6 pb-4 sm:pb-8'
+          }`}
+        >
+          <div
+            className={
+              activeTab === 'guide' ? 'flex items-start gap-8 lg:gap-12' : ''
+            }
+          >
+            {activeTab === 'guide' && desktopTocOpen && (
+              <div className="hidden lg:block w-72 shrink-0" aria-hidden="true" />
+            )}
+            <div className={activeTab === 'guide' ? 'min-w-0 flex-1' : ''}>
+              <div
+                className={`${
+                  activeTab === 'guide' ? 'mx-auto max-w-[74ch]' : ''
+                } rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 px-4 py-5 sm:px-8 sm:py-7`}
+              >
+                <FirebaseErrorBoundary>
+                  <React.Suspense
+                    fallback={
+                      <section
+                        id="sec-thao-luan"
+                        className="text-sm text-slate-500 dark:text-slate-400"
+                      >
+                        Đang tải khu vực thảo luận & góp ý...
+                      </section>
+                    }
+                  >
+                    <DiscussionSection
+                      onJumpToSection={handleOpenGuideSection}
+                    />
+                  </React.Suspense>
+                </FirebaseErrorBoundary>
+              </div>
+            </div>
+          </div>
         </div>
       </main>
 

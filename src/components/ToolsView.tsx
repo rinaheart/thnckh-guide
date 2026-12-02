@@ -140,10 +140,7 @@ export const ToolsView: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-5xl px-3 sm:px-6 py-4 sm:py-6 lg:py-10 space-y-6 sm:space-y-8">
-      <div className="space-y-2">
-        <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-400">
-          Tính cỡ mẫu (Mục 2.2) · Trích dẫn Vancouver (Phần II.4)
-        </p>
+      <div>
         <h1 className="font-serif text-lg sm:text-[22px] font-bold text-slate-950 dark:text-slate-50 leading-tight text-balance">
           Công cụ
         </h1>

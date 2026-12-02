@@ -29,6 +29,12 @@ export function getGuideTocEntries(): TocEntry[] {
       }
     }
   }
+  list.push({
+    sectionId: 'sec-thao-luan',
+    label: 'Thảo luận & Góp ý',
+    level: 1,
+    partLabel: 'RÀ SOÁT & PHỤ LỤC',
+  });
   return list;
 }
 
