@@ -1,0 +1,58 @@
+# Changelog
+
+Tất cả các thay đổi đáng chú ý của ứng dụng **Hướng dẫn Viết Đề cương NCKH — ĐHYD Huế** được ghi nhận tại tệp này.
+
+Định dạng tuân theo chuẩn [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và đồng bộ với mục **Nhật ký cập nhật** trong ứng dụng (`src/data/changelogData.ts`).
+
+---
+
+## [Unreleased]
+
+---
+
+## [#20261202.2] - 2026-12-02
+
+### Added (Tính năng mới)
+- **Khu vực Thảo luận & Góp ý dùng chung:** Tích hợp hệ thống bình luận trực tiếp ở cuối cả 3 thẻ (**Hướng dẫn**, **Tự kiểm**, **Công cụ**) sử dụng Firebase Authentication (đăng nhập bằng Google, giữ kín địa chỉ email) và Cloud Firestore.
+- Hỗ trợ gắn mục hướng dẫn liên quan, trả lời 1 cấp, thả lượt thích, sửa/xóa bình luận của chính mình, lọc bình luận theo mục và công cụ ẩn/hiện kiểm duyệt cho quản trị viên.
+
+### Changed (Cải tiến)
+- **Chuẩn hóa tiêu đề & nút chức năng trên cả 3 thẻ:**
+  - Cập nhật tiêu đề chính (`Hướng dẫn viết báo cáo đề cương NCKH`, `Bảng tự kiểm Đề cương NCKH`, `Công cụ`), tránh ngắt dòng giữa các cụm từ đi liền.
+  - Lược bỏ dòng tiêu đề phụ thừa ở thẻ Tự kiểm và Công cụ.
+  - Căn giữa 2 nút **Tải PDF** và **In** với kích thước đồng đều.
+  - Sắp xếp 4 nút thao tác Bảng tự kiểm (**Tất cả**, **Chưa kiểm**, **Thu gọn**, **Đặt lại**) cân đối trên màn hình di động.
+- **Tinh chỉnh giao diện khung bình luận trên di động:** Tách rõ nhãn ô **Gắn mục liên quan (tùy chọn)** trong khung soạn và thanh **Lọc theo mục** ngay trên danh sách bình luận (tự ẩn khi chưa có bình luận), tự động bỏ lọc lệch mục sau khi gửi bài mới, bổ sung nút **Xem tất cả bình luận** ở trạng thái rỗng khi đang lọc và hiển thị trạng thái ngoại tuyến gọn gàng.
+
+### Fixed (Sửa lỗi)
+- **Ổn định kết nối Cloud Firestore:** Chuyển chế độ kết nối Firestore trên trình duyệt sang Long Polling (`experimentalForceLongPolling`) nhằm khắc phục lỗi quá thời gian chờ 10 giây khi chạy qua iframe/proxy hoặc mạng hạn chế.
+- **Tương thích PWA Service Worker:** Loại trừ các endpoint của Firebase Authentication (`/__/auth`, `identitytoolkit`, `securetoken`) và Cloud Firestore khỏi bộ nhớ đệm Service Worker.
+- Hiển thị thông báo lỗi rõ ràng trên giao diện khi gặp `auth/unauthorized-domain`.
+
+### Security (Bảo mật)
+- Rà soát và siết chặt `firestore.rules`: loại bỏ lệnh đọc cơ sở dữ liệu thừa khỏi hàm kiểm tra tĩnh bình luận (chống tấn công tiêu hao lượt đọc), chặn lưu chuỗi dạng email vào `displayName` ngay ở tầng quy tắc Firestore và chuẩn hóa so khớp email quản trị không phân biệt hoa thường.
+
+---
+
+## [#20261202] - 2026-12-02
+
+### Added (Tính năng mới)
+- **Bảng tự kiểm hợp nhất 20 mục (3 nhóm):** Loại bỏ các mục trùng lặp, gộp thành 20 mục theo trình tự Nội dung (12 mục), Hình thức & TLTK (5 mục) và Thuyết trình (3 mục); hỗ trợ lọc nhanh mục chưa kiểm, chạm toàn hàng để đánh dấu và tự thu gọn ý phụ khi hoàn thành.
+- **Nhật ký cập nhật trong ứng dụng:** Bấm vào dòng phiên bản ở cuối trang để xem nhanh các thay đổi mới nhất.
+
+### Changed (Cải tiến)
+- **Chuẩn hóa dấu chấm đề mục & Mô phỏng A4 Phụ lục 2:** Tất cả các mục `x.x.` và tiểu mục `x.x.x.` có dấu chấm cuối đúng chuẩn in ấn; Phụ lục 2 hiển thị trên khung giấy A4 căn trái đồng nhất bản PDF gốc.
+- **Thanh tiến độ gọn trên di động:** Tối ưu bố cục một hàng trên màn hình nhỏ (`360px–390px`) và bổ sung nền che khi cuộn.
+
+---
+
+## [#20261201] - 2026-12-01
+
+### Added (Tính năng mới)
+- **Hướng dẫn viết Đề cương NCKH tương tác:** Đầy đủ Phần I (Nội dung), Phần II (Hình thức, trích dẫn Vancouver), mô phỏng trang bìa Phụ lục 1 và tải PDF hướng dẫn.
+- **Bảng tự kiểm lưu trên thiết bị:** Rà soát từng mục tự động lưu cục bộ qua `localStorage` và sao chép nhanh kết quả.
+- **Công cụ tính cỡ mẫu:** Hỗ trợ tính nhanh cỡ mẫu ước lượng một tỷ lệ và ước lượng một trung bình kèm đoạn mẫu diễn giải.
+- **Tìm kiếm nhanh & Ngoại tuyến (PWA):** Tìm kiếm tiếng Việt có dấu/không dấu (`Ctrl+K`), chuyển đổi giao diện Sáng/Tối và cài đặt sử dụng ngoại tuyến.
+
+### Fixed (Sửa lỗi)
+- Tối ưu hiển thị di động, cân chỉnh tiêu đề, thẻ tóm tắt tiến độ 4 cột đều hàng và đảm bảo độ tương phản theo chuẩn trợ năng.
