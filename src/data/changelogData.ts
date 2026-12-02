@@ -19,6 +19,50 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
+    version: '#20261202.2',
+    dateLabel: '02/12/2026',
+    sections: [
+      {
+        category: 'features',
+        label: 'Tính năng mới',
+        items: [
+          {
+            lead: 'Khu vực Thảo luận & Góp ý dùng chung',
+            detail:
+              'Tích hợp mục bình luận dùng chung ở cuối cả 3 thẻ (Hướng dẫn, Tự kiểm, Công cụ) với đăng nhập tài khoản Google (giữ kín địa chỉ email), gắn mục hướng dẫn liên quan, trả lời 1 cấp, thả lượt thích, sửa/xóa bình luận của mình và lọc theo mục.',
+          },
+        ],
+      },
+      {
+        category: 'improvements',
+        label: 'Cải tiến',
+        items: [
+          {
+            lead: 'Chuẩn hóa tiêu đề & nút chức năng trên cả 3 thẻ',
+            detail:
+              'Cập nhật tiêu đề chính không ngắt rời cụm từ, lược bỏ dòng thông tin phụ ở thẻ Tự kiểm và Công cụ, căn giữa 2 nút Tải PDF và In đồng kích thước, sắp xếp 4 nút thao tác Bảng tự kiểm (Tất cả, Chưa kiểm, Thu gọn, Đặt lại) gọn vừa màn hình di động.',
+          },
+          {
+            lead: 'Tinh chỉnh giao diện khung bình luận trên di động',
+            detail:
+              'Phân biệt rõ ô gắn mục khi soạn với bộ lọc danh sách (tự ẩn khi chưa có bình luận), tự động bỏ lọc lệch mục sau khi gửi bài và hiển thị thông báo gọn khi thiết bị ngoại tuyến.',
+          },
+        ],
+      },
+      {
+        category: 'fixes',
+        label: 'Sửa lỗi',
+        items: [
+          {
+            lead: 'Ổn định kết nối Firestore & tăng cường bảo mật',
+            detail:
+              'Chuyển kết nối Cloud Firestore trên trình duyệt sang chế độ Long Polling tránh lỗi quá thời gian chờ, loại trừ các endpoint Firebase khỏi bộ nhớ đệm PWA và rà soát siết chặt quy tắc bảo mật Firestore.',
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: '#20261202',
     dateLabel: '02/12/2026',
     sections: [

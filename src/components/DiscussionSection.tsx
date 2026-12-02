@@ -10,11 +10,13 @@ import {
   CornerDownRight,
   Eye,
   EyeOff,
+  Filter,
   LogOut,
   MessageSquare,
   Pencil,
   Send,
   ShieldCheck,
+  Tag,
   ThumbsUp,
   Trash2,
   X,
@@ -210,9 +212,8 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
     return { counts, likedByMe };
   }, [reactions, user]);
 
-  // Group into top-level comments (newest first) + 1-level replies (oldest first)
-  const threadedComments = useMemo(() => {
-    const filtered = comments.filter((c) => {
+  const { threadedComments, totalAllCount, totalVisibleCount } = useMemo(() => {
+    const visibleByStatus = comments.filter((c) => {
       if (isAdmin && adminViewMode !== 'all' && c.status !== adminViewMode) {
         return false;
       }
@@ -225,7 +226,7 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
     const topLevel: CommentRecord[] = [];
     const repliesByParent = new Map<string, CommentRecord[]>();
 
-    for (const c of filtered) {
+    for (const c of visibleByStatus) {
       if (!c.parentId) {
         topLevel.push(c);
       } else {
@@ -249,20 +250,29 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
       });
     }
 
+    const allTotal = topLevel.reduce(
+      (sum, parent) => sum + 1 + (repliesByParent.get(parent.id)?.length || 0),
+      0
+    );
+
     const visibleParents =
       filterTag === 'all'
         ? topLevel
         : topLevel.filter((c) => c.sectionTag === filterTag);
 
-    return visibleParents.map((parent) => ({
+    const groups = visibleParents.map((parent) => ({
       parent,
       replies: repliesByParent.get(parent.id) || [],
     }));
-  }, [comments, isAdmin, adminViewMode, filterTag]);
 
-  const totalVisibleCount = useMemo(() => {
-    return threadedComments.reduce((sum, g) => sum + 1 + g.replies.length, 0);
-  }, [threadedComments]);
+    const visibleTotal = groups.reduce((sum, g) => sum + 1 + g.replies.length, 0);
+
+    return {
+      threadedComments: groups,
+      totalAllCount: allTotal,
+      totalVisibleCount: visibleTotal,
+    };
+  }, [comments, isAdmin, adminViewMode, filterTag]);
 
   const handleGoogleSignIn = async () => {
     setAuthBusy(true);
@@ -318,6 +328,9 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
         content,
         sectionTag,
       });
+      if (filterTag !== 'all' && filterTag !== sectionTag) {
+        setFilterTag('all');
+      }
       setContent('');
       setSectionTag('');
     } catch (error) {
@@ -537,10 +550,10 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
                   maxLength={COMMENT_MAX_LENGTH}
                   value={editContent}
                   onChange={(e) => setEditContent(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1B365D] dark:focus:ring-blue-500"
+                  className="w-full resize-none rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm leading-relaxed text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D] dark:focus:border-blue-500 dark:focus:ring-blue-500 transition-colors"
                 />
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
                     {editContent.trim().length}/{COMMENT_MAX_LENGTH}
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -558,7 +571,7 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
                         editSubmitting ||
                         editContent.trim().length < COMMENT_MIN_LENGTH
                       }
-                      className="inline-flex items-center gap-1 min-h-8 px-3 py-1 rounded-lg bg-[#1B365D] dark:bg-blue-600 text-white text-xs font-medium hover:bg-[#152B4A] dark:hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1 min-h-8 px-3 py-1 rounded-lg bg-[#1B365D] dark:bg-blue-600 text-white text-xs font-medium hover:bg-[#152B4A] dark:hover:bg-blue-500 disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-500 disabled:cursor-not-allowed transition-colors cursor-pointer"
                     >
                       <Check className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{editSubmitting ? 'Đang lưu...' : 'Lưu'}</span>
@@ -682,70 +695,40 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
     );
   };
 
+  const showListToolbar = totalAllCount > 0 || filterTag !== 'all' || isAdmin;
+
   return (
     <section
       id="sec-thao-luan"
       aria-labelledby="heading-sec-thao-luan"
-      className="no-print scroll-mt-24 space-y-5"
+      className="no-print scroll-mt-24 space-y-4 sm:space-y-5"
     >
       {/* Section Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <MessageSquare
-              className="w-5 h-5 text-[#1B365D] dark:text-blue-400 shrink-0"
-              aria-hidden="true"
-            />
-            <h2
-              id="heading-sec-thao-luan"
-              className="font-serif text-lg sm:text-xl font-bold text-slate-950 dark:text-slate-50 leading-snug"
-            >
-              THẢO LUẬN & GÓP Ý
-            </h2>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-            Đặt câu hỏi về đề cương hoặc góp ý cải thiện tài liệu ({totalVisibleCount} bình luận).
-          </p>
-        </div>
-
-        {/* Optional Section Filter */}
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="discussion-filter-section" className="sr-only">
-            Lọc theo mục hướng dẫn
-          </label>
-          <select
-            id="discussion-filter-section"
-            value={filterTag}
-            onChange={(e) => setFilterTag(e.target.value)}
-            className="min-h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1B365D] dark:focus:ring-blue-500"
+      <div className="space-y-1">
+        <div className="flex items-center gap-2">
+          <MessageSquare
+            className="w-5 h-5 text-[#1B365D] dark:text-blue-400 shrink-0"
+            aria-hidden="true"
+          />
+          <h2
+            id="heading-sec-thao-luan"
+            className="font-serif text-lg sm:text-xl font-bold text-slate-950 dark:text-slate-50 leading-snug"
           >
-            <option value="all">Tất cả mục</option>
-            {sectionOptions.map((sec) => (
-              <option key={sec.sectionId} value={sec.sectionId}>
-                {sec.label}
-              </option>
-            ))}
-          </select>
-
-          {isAdmin && (
-            <select
-              aria-label="Lọc trạng thái kiểm duyệt"
-              value={adminViewMode}
-              onChange={(e) =>
-                setAdminViewMode(e.target.value as 'all' | 'published' | 'hidden')
-              }
-              className="min-h-9 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 px-2.5 py-1.5 text-xs font-medium text-amber-900 dark:text-amber-200 focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
-            >
-              <option value="all">Kiểm duyệt: Tất cả</option>
-              <option value="published">Đang hiển thị</option>
-              <option value="hidden">Đã ẩn</option>
-            </select>
+            Thảo luận &amp; Góp ý
+          </h2>
+          {totalAllCount > 0 && (
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+              ({totalAllCount})
+            </span>
           )}
         </div>
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+          Đặt câu hỏi về đề cương hoặc góp ý cải thiện tài liệu.
+        </p>
       </div>
 
       {/* Composer / Google Sign-in Card */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3.5 sm:p-5 space-y-3">
         {!user ? (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1">
@@ -794,7 +777,7 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
                 type="button"
                 disabled={authBusy}
                 onClick={handleSignOut}
-                className="inline-flex items-center gap-1 min-h-8 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 min-h-8 px-2 py-1 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors cursor-pointer shrink-0"
               >
                 <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Đăng xuất</span>
@@ -806,21 +789,26 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
               maxLength={COMMENT_MAX_LENGTH}
               value={content}
               onChange={(e) => setContent(e.target.value)}
-              placeholder="Đặt câu hỏi về nội dung đề cương hoặc góp ý cải thiện hướng dẫn..."
+              placeholder="Viết câu hỏi về đề cương hoặc góp ý của bạn..."
               aria-label="Nội dung bình luận"
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1B365D] dark:focus:ring-blue-500"
+              className="w-full resize-none rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D] dark:focus:border-blue-500 dark:focus:ring-blue-500 transition-colors"
             />
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 min-w-0">
-                <label htmlFor="comment-section-tag" className="sr-only">
-                  Gắn mục hướng dẫn liên quan
+            {/* Optional Section Tag + Submit Row */}
+            <div className="space-y-2.5 sm:space-y-0 sm:flex sm:items-end sm:justify-between sm:gap-3">
+              <div className="space-y-1 min-w-0 sm:flex-1 sm:max-w-xs">
+                <label
+                  htmlFor="comment-section-tag"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400"
+                >
+                  <Tag className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>Gắn mục liên quan (tùy chọn)</span>
                 </label>
                 <select
                   id="comment-section-tag"
                   value={sectionTag}
                   onChange={(e) => setSectionTag(e.target.value)}
-                  className="w-full sm:w-auto max-w-full min-h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1B365D] dark:focus:ring-blue-500"
+                  className="w-full min-h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D] dark:focus:border-blue-500 dark:focus:ring-blue-500 transition-colors"
                 >
                   <option value="">Góp ý chung (không gắn mục)</option>
                   {sectionOptions.map((sec) => (
@@ -831,8 +819,8 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
                 </select>
               </div>
 
-              <div className="flex items-center justify-between sm:justify-end gap-3">
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              <div className="flex items-center justify-between sm:justify-end gap-3 pt-0.5 sm:pt-0">
+                <span className="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
                   {content.trim().length}/{COMMENT_MAX_LENGTH}
                 </span>
                 <button
@@ -842,7 +830,7 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
                     !user.emailVerified ||
                     content.trim().length < COMMENT_MIN_LENGTH
                   }
-                  className="inline-flex items-center justify-center gap-1.5 min-h-10 sm:min-h-9 px-4 py-2 rounded-lg bg-[#1B365D] dark:bg-blue-600 text-white text-xs sm:text-sm font-medium hover:bg-[#152B4A] dark:hover:bg-blue-500 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-9 px-4 py-2 rounded-lg bg-[#1B365D] dark:bg-blue-600 text-white text-xs sm:text-sm font-medium hover:bg-[#152B4A] dark:hover:bg-blue-500 disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-500 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Send className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{submitting ? 'Đang gửi...' : 'Gửi bình luận'}</span>
@@ -871,25 +859,90 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
         )}
       </div>
 
+      {/* Comments List Toolbar (only when comments exist, filtered, or admin) */}
+      {showListToolbar && (
+        <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-slate-200/80 dark:border-slate-800/80">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 pt-2 sm:pt-2.5">
+            <span>Bình luận</span>
+            <span className="font-mono font-normal text-slate-500 dark:text-slate-400 tabular-nums">
+              ({filterTag === 'all' ? totalAllCount : `${totalVisibleCount}/${totalAllCount}`})
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 sm:pt-2.5">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1 sm:flex-initial">
+              <label
+                htmlFor="discussion-filter-section"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0"
+              >
+                <Filter className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Lọc:</span>
+              </label>
+              <select
+                id="discussion-filter-section"
+                value={filterTag}
+                onChange={(e) => setFilterTag(e.target.value)}
+                className="min-w-0 flex-1 sm:flex-initial sm:max-w-[240px] min-h-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D] dark:focus:border-blue-500 dark:focus:ring-blue-500 transition-colors"
+              >
+                <option value="all">Tất cả mục</option>
+                {sectionOptions.map((sec) => (
+                  <option key={sec.sectionId} value={sec.sectionId}>
+                    {sec.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {isAdmin && (
+              <select
+                aria-label="Lọc trạng thái kiểm duyệt"
+                value={adminViewMode}
+                onChange={(e) =>
+                  setAdminViewMode(e.target.value as 'all' | 'published' | 'hidden')
+                }
+                className="min-h-8 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 px-2 py-1 text-xs font-medium text-amber-900 dark:text-amber-200 focus:outline-none focus:ring-1 focus:ring-[#1B365D]"
+              >
+                <option value="all">Kiểm duyệt: Tất cả</option>
+                <option value="published">Đang hiển thị</option>
+                <option value="hidden">Đã ẩn</option>
+              </select>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Comments List */}
       {loading && !isOnline ? (
-        <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 px-4 py-6 text-center text-sm text-slate-600 dark:text-slate-400">
+        <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 px-4 py-5 text-center text-xs sm:text-sm text-slate-600 dark:text-slate-400">
           Bạn đang ngoại tuyến. Kết nối Internet để xem và tham gia thảo luận.
         </div>
       ) : loading ? (
-        <div className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+        <div className="py-5 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
           Đang tải danh sách thảo luận...
         </div>
       ) : threadedComments.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 px-4 py-7 text-center space-y-1">
+        <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/30 px-4 py-5 text-center space-y-1.5">
           <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
             {filterTag === 'all'
-              ? 'Chưa có bình luận nào.'
-              : 'Chưa có bình luận nào gắn với mục này.'}
+              ? 'Chưa có bình luận nào'
+              : 'Chưa có bình luận cho mục này'}
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Hãy là người đầu tiên đặt câu hỏi hoặc gửi góp ý cho tài liệu hướng dẫn.
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            {filterTag === 'all'
+              ? 'Hãy là người đầu tiên đặt câu hỏi hoặc gửi góp ý cho tài liệu.'
+              : 'Thử chọn mục khác hoặc xem toàn bộ bình luận.'}
           </p>
+          {filterTag !== 'all' && (
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setFilterTag('all')}
+                className="inline-flex items-center justify-center min-h-8 px-3 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-[#1B365D] dark:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                Xem tất cả bình luận
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-3.5">
@@ -912,10 +965,10 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
                     onChange={(e) => setReplyContent(e.target.value)}
                     placeholder={`Trả lời ${parent.displayName}...`}
                     aria-label={`Trả lời ${parent.displayName}`}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1B365D] dark:focus:ring-blue-500"
+                    className="w-full resize-none rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm leading-relaxed text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D] dark:focus:border-blue-500 dark:focus:ring-blue-500 transition-colors"
                   />
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
                       {replyContent.trim().length}/{COMMENT_MAX_LENGTH}
                     </span>
                     <div className="flex items-center gap-1.5">
@@ -932,7 +985,7 @@ export const DiscussionSection: React.FC<DiscussionSectionProps> = ({
                           replySubmitting ||
                           replyContent.trim().length < COMMENT_MIN_LENGTH
                         }
-                        className="inline-flex items-center gap-1 min-h-8 px-3 py-1 rounded-lg bg-[#1B365D] dark:bg-blue-600 text-white text-xs font-medium hover:bg-[#152B4A] dark:hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
+                        className="inline-flex items-center gap-1 min-h-8 px-3 py-1 rounded-lg bg-[#1B365D] dark:bg-blue-600 text-white text-xs font-medium hover:bg-[#152B4A] dark:hover:bg-blue-500 disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-500 disabled:cursor-not-allowed transition-colors cursor-pointer"
                       >
                         <Send className="w-3 h-3" aria-hidden="true" />
                         <span>{replySubmitting ? 'Đang gửi...' : 'Gửi phản hồi'}</span>
