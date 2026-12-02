@@ -1,5 +1,5 @@
 import { GUIDE_SECTIONS } from '../data/guideData';
-import { CHECKLIST_PARTS, CRITICAL_PITFALLS } from '../data/rubricData';
+import { CHECKLIST_PARTS } from '../data/rubricData';
 
 export interface SearchHit {
   id: string;
@@ -106,29 +106,15 @@ function buildSearchIndex(): SearchIndexItem[] {
     for (const c of part.criteria) {
       const text = `${c.code} ${c.title} ${c.checklist.join(' ')}`;
       items.push({
-        id: `checklist-${c.code}`,
+        id: `checklist-${c.id}`,
         targetTab: 'checklist',
-        sectionId: `criterion-${c.code}`,
-        title: `Mục ${c.code}: ${c.title}`,
-        category: `Tự kiểm · Phần ${part.partNumber}`,
+        sectionId: `criterion-${c.id}`,
+        title: `${c.code} ${c.title}`,
+        category: `Tự kiểm · ${part.shortLabel}`,
         snippet: c.checklist.join(' · '),
         normalizedBlob: normalizeVietnamese(text),
       });
     }
-  }
-
-  for (const rule of CRITICAL_PITFALLS) {
-    items.push({
-      id: `pitfall-${rule.id}`,
-      targetTab: 'checklist',
-      sectionId: `pitfall-${rule.id}`,
-      title: `Lỗi cần tránh ${rule.id}: ${rule.name}`,
-      category: '5 lỗi nghiêm trọng cần tránh',
-      snippet: rule.conditionText,
-      normalizedBlob: normalizeVietnamese(
-        `${rule.id} ${rule.name} ${rule.conditionText} loi nghiem trong can tranh tltk`
-      ),
-    });
   }
 
   return items;

@@ -1,11 +1,8 @@
 import {
-  ALL_CRITERIA_CODES,
+  ALL_CRITERIA_ITEMS,
   AiUsageLevel,
   CHECKLIST_PARTS,
-  CRITICAL_PITFALLS,
-  CriticalPitfallId,
-  PRESENTATION_CHECK_ITEMS,
-  QUICK_CHECK_ITEMS,
+  ChecklistCriterion,
 } from '../data/rubricData';
 
 export interface ChecklistStorageState {
@@ -13,13 +10,14 @@ export interface ChecklistStorageState {
   groupLeader: string;
   submissionDate: string;
   topicTitle: string;
-  quickChecks: Record<string, boolean>;
   checkedCriteria: Record<string, boolean>;
-  checkedPitfalls: Record<CriticalPitfallId, boolean>;
   aiUsageLevel: AiUsageLevel | null;
   aiToolName: string;
   sourceCommitted: boolean;
-  checkedPresentation: Record<string, boolean>;
+  /** Giữ tương thích ngược với dữ liệu đã lưu trên thiết bị từ phiên bản trước */
+  quickChecks?: Record<string, boolean>;
+  checkedPitfalls?: Record<string, boolean>;
+  checkedPresentation?: Record<string, boolean>;
 }
 
 export interface PartProgress {
@@ -28,15 +26,13 @@ export interface PartProgress {
 }
 
 export interface ChecklistProgress {
-  quickCheckCompleted: number;
-  quickCheckTotal: number;
-  criteriaCompleted: number;
-  criteriaTotal: number;
-  partProgress: Record<number, PartProgress>;
-  pitfallsCompleted: number;
-  pitfallsTotal: number;
+  contentCompleted: number;
+  contentTotal: number;
+  formatCompleted: number;
+  formatTotal: number;
   presentationCompleted: number;
   presentationTotal: number;
+  partProgress: Record<number, PartProgress>;
   overallCompleted: number;
   overallTotal: number;
   overallPercent: number;
@@ -48,40 +44,77 @@ export function createInitialChecklistState(): ChecklistStorageState {
     groupLeader: '',
     submissionDate: '',
     topicTitle: '',
-    quickChecks: {},
     checkedCriteria: {},
-    checkedPitfalls: {
-      L1: false,
-      L2: false,
-      L3: false,
-      L4: false,
-      L5: false,
-    },
     aiUsageLevel: null,
     aiToolName: '',
     sourceCommitted: false,
-    checkedPresentation: {},
   };
 }
 
 /**
- * Tổng hợp tiến độ rà soát bảng kiểm theo từng phần (không gắn điểm/barem).
+ * Kiểm tra trạng thái hoàn thành của một mục tự kiểm (tương thích ngược với khóa cũ trong localStorage).
+ */
+export function isCriterionChecked(
+  state: ChecklistStorageState,
+  criterion: ChecklistCriterion
+): boolean {
+  const map = state.checkedCriteria ?? {};
+  if (typeof map[criterion.id] === 'boolean') {
+    return map[criterion.id];
+  }
+  if (typeof map[criterion.code] === 'boolean') {
+    return map[criterion.code];
+  }
+  if (criterion.legacyKeys) {
+    for (const key of criterion.legacyKeys) {
+      if (map[key] === true) return true;
+      if (state.checkedPresentation?.[key] === true) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Đảo trạng thái đánh dấu của một mục tự kiểm và đồng bộ khóa lưu trữ.
+ */
+export function toggleCriterionState(
+  prev: ChecklistStorageState,
+  criterion: ChecklistCriterion
+): ChecklistStorageState {
+  const nextVal = !isCriterionChecked(prev, criterion);
+  const nextCriteria: Record<string, boolean> = {
+    ...(prev.checkedCriteria ?? {}),
+    [criterion.id]: nextVal,
+  };
+
+  if (criterion.code in nextCriteria) {
+    delete nextCriteria[criterion.code];
+  }
+  if (criterion.legacyKeys) {
+    for (const key of criterion.legacyKeys) {
+      if (key in nextCriteria) delete nextCriteria[key];
+    }
+  }
+
+  return {
+    ...prev,
+    checkedCriteria: nextCriteria,
+  };
+}
+
+/**
+ * Tổng hợp tiến độ rà soát bảng kiểm 20 mục chia theo 3 nhóm (Nội dung · Hình thức & TLTK · Thuyết trình).
  */
 export function evaluateChecklist(state: ChecklistStorageState): ChecklistProgress {
-  const quickCheckCompleted = QUICK_CHECK_ITEMS.filter(
-    (item) => Boolean(state.quickChecks?.[item.id])
-  ).length;
-  const quickCheckTotal = QUICK_CHECK_ITEMS.length;
-
-  let criteriaCompleted = 0;
   const partProgress: Record<number, PartProgress> = {};
+  let overallCompleted = 0;
 
   for (const part of CHECKLIST_PARTS) {
     let completed = 0;
     for (const criterion of part.criteria) {
-      if (state.checkedCriteria?.[criterion.code]) {
+      if (isCriterionChecked(state, criterion)) {
         completed += 1;
-        criteriaCompleted += 1;
+        overallCompleted += 1;
       }
     }
     partProgress[part.partNumber] = {
@@ -89,35 +122,23 @@ export function evaluateChecklist(state: ChecklistStorageState): ChecklistProgre
       total: part.criteria.length,
     };
   }
-  const criteriaTotal = ALL_CRITERIA_CODES.length;
 
-  const pitfallsCompleted = CRITICAL_PITFALLS.filter(
-    (rule) => Boolean(state.checkedPitfalls?.[rule.id])
-  ).length;
-  const pitfallsTotal = CRITICAL_PITFALLS.length;
+  const contentProgress = partProgress[1] ?? { completed: 0, total: 12 };
+  const formatProgress = partProgress[2] ?? { completed: 0, total: 5 };
+  const presentationProgress = partProgress[3] ?? { completed: 0, total: 3 };
 
-  const presentationCompleted = PRESENTATION_CHECK_ITEMS.filter(
-    (item) => Boolean(state.checkedPresentation?.[item.id])
-  ).length;
-  const presentationTotal = PRESENTATION_CHECK_ITEMS.length;
-
-  const overallCompleted =
-    quickCheckCompleted + criteriaCompleted + pitfallsCompleted + presentationCompleted;
-  const overallTotal =
-    quickCheckTotal + criteriaTotal + pitfallsTotal + presentationTotal;
+  const overallTotal = ALL_CRITERIA_ITEMS.length;
   const overallPercent =
     overallTotal > 0 ? Math.round((overallCompleted / overallTotal) * 100) : 0;
 
   return {
-    quickCheckCompleted,
-    quickCheckTotal,
-    criteriaCompleted,
-    criteriaTotal,
+    contentCompleted: contentProgress.completed,
+    contentTotal: contentProgress.total,
+    formatCompleted: formatProgress.completed,
+    formatTotal: formatProgress.total,
+    presentationCompleted: presentationProgress.completed,
+    presentationTotal: presentationProgress.total,
     partProgress,
-    pitfallsCompleted,
-    pitfallsTotal,
-    presentationCompleted,
-    presentationTotal,
     overallCompleted,
     overallTotal,
     overallPercent,
@@ -145,12 +166,6 @@ export function buildSummaryText(
   lines.push(
     `Tổng tiến độ rà soát: ${progress.overallCompleted}/${progress.overallTotal} mục (${progress.overallPercent}%)`
   );
-  lines.push(
-    `1. Tự kiểm nhanh: ${progress.quickCheckCompleted}/${progress.quickCheckTotal} mục`
-  );
-  lines.push(
-    `2. Rà soát nội dung & hình thức: ${progress.criteriaCompleted}/${progress.criteriaTotal} mục`
-  );
 
   for (const part of CHECKLIST_PARTS) {
     const p = progress.partProgress[part.partNumber] ?? {
@@ -158,32 +173,19 @@ export function buildSummaryText(
       total: part.criteria.length,
     };
     const uncheckedCodes = part.criteria
-      .filter((c) => !state.checkedCriteria?.[c.code])
+      .filter((c) => !isCriterionChecked(state, c))
       .map((c) => c.code);
     const suffix =
-      uncheckedCodes.length > 0 ? ` (chưa xong: ${uncheckedCodes.join(', ')})` : ' (đủ)';
+      uncheckedCodes.length > 0
+        ? ` (chưa xong: ${uncheckedCodes.join(', ')})`
+        : ' (đã hoàn tất)';
     lines.push(
-      `   - Phần ${part.partNumber} (${part.title}): ${p.completed}/${p.total}${suffix}`
+      `${part.partNumber}. ${part.title}: ${p.completed}/${p.total} mục${suffix}`
     );
   }
 
-  const uncheckedPitfalls = CRITICAL_PITFALLS.filter(
-    (rule) => !state.checkedPitfalls?.[rule.id]
-  ).map((r) => r.id);
-  lines.push(
-    `3. Rà soát 5 lỗi nghiêm trọng cần tránh: ${progress.pitfallsCompleted}/${progress.pitfallsTotal}${
-      uncheckedPitfalls.length > 0
-        ? ` (chưa rà: ${uncheckedPitfalls.join(', ')})`
-        : ' (đã kiểm tra đủ L1–L5)'
-    }`
-  );
-
-  lines.push(
-    `4. Chuẩn bị Thuyết trình & Slide: ${progress.presentationCompleted}/${progress.presentationTotal} mục`
-  );
-
   if (state.sourceCommitted) {
-    lines.push('5. Cam kết nguồn & bảo mật dữ liệu: Đã xác nhận');
+    lines.push('Cam kết nguồn & bảo mật dữ liệu: Đã xác nhận');
   }
 
   return lines.join('\n');

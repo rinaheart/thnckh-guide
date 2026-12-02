@@ -144,8 +144,8 @@ export const ToolsView: React.FC = () => {
         <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-400">
           Tính cỡ mẫu (Mục 2.2) · Trích dẫn Vancouver (Phần II.4)
         </p>
-        <h1 className="font-serif text-xl sm:text-[22px] font-bold text-slate-950 dark:text-slate-50 leading-tight text-balance">
-          Công cụ nhanh
+        <h1 className="font-serif text-lg sm:text-[22px] font-bold text-slate-950 dark:text-slate-50 leading-tight text-balance">
+          Công cụ
         </h1>
       </div>
 

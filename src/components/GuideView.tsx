@@ -212,13 +212,8 @@ export const GuideView: React.FC<GuideViewProps> = ({
           <div className="mx-auto max-w-[74ch] bg-white dark:bg-slate-900/70 rounded-xl border border-slate-200 dark:border-slate-800 px-4 py-5 sm:px-10 sm:py-11">
             {/* Institutional Masthead */}
             <div className="pb-8 border-b border-slate-200 dark:border-slate-800">
-              <h1
-                className="font-serif text-[clamp(16px,4.8vw,20px)] sm:text-xl lg:text-[clamp(16px,1.5vw,20px)] lg:whitespace-nowrap font-bold text-slate-950 dark:text-slate-50 leading-tight tracking-tight"
-              >
-                <span>{GUIDE_INTRO.titleLine1}</span>
-                <br className="lg:hidden" />
-                <span className="hidden lg:inline"> </span>
-                <span>{GUIDE_INTRO.titleLine2}</span>
+              <h1 className="font-serif text-lg sm:text-[22px] font-bold text-slate-950 dark:text-slate-50 leading-tight tracking-tight text-balance">
+                {GUIDE_INTRO.title}
               </h1>
 
               <p className="mt-2.5 text-base sm:text-lg font-medium text-[#1B365D] dark:text-blue-400">

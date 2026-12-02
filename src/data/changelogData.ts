@@ -27,9 +27,9 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
         label: 'Tính năng mới',
         items: [
           {
-            lead: 'Thanh tổng tiến độ 4 phân đoạn',
+            lead: 'Bảng tự kiểm hợp nhất 20 mục (3 nhóm)',
             detail:
-              'Thanh tiến độ ghim đầu trang ở mục Tự kiểm chia theo tỷ lệ 4 phần (Phần A, Phần B, Lỗi L1–L5, Slide) và tự chuyển sang màu xanh hoàn tất khi đạt 100%.',
+              'Loại bỏ các mục trùng lặp, gộp thành 20 mục theo đúng trình tự Nội dung (12 mục), Hình thức & TLTK (5 mục) và Thuyết trình (3 mục); hỗ trợ lọc nhanh mục chưa kiểm, chạm toàn hàng để đánh dấu và tự thu gọn ý phụ khi hoàn thành.',
           },
           {
             lead: 'Nhật ký cập nhật',
@@ -43,9 +43,9 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
         label: 'Cải tiến',
         items: [
           {
-            lead: 'Mô phỏng trang A4 cho Phụ lục 2',
+            lead: 'Chuẩn hóa dấu chấm đề mục & Mô phỏng A4 Phụ lục 2',
             detail:
-              'Trình bày Phụ lục 2 trên khung khổ giấy A4 giống Phụ lục 1, căn trái toàn bộ các mục 2.x. và tiểu mục 2.x.x. đúng theo bản PDF gốc.',
+              'Tất cả các mục x.x. và tiểu mục x.x.x. đều có dấu chấm cuối đúng chuẩn in ấn; Phụ lục 2 hiển thị trên khung giấy A4 căn trái giống bản PDF gốc.',
           },
           {
             lead: 'Thanh tiến độ gọn trên di động',

@@ -49,12 +49,12 @@ export interface GuideSection {
 }
 
 export const GUIDE_INTRO = {
-  titleLine1: 'HƯỚNG DẪN VIẾT BÁO CÁO',
-  titleLine2: 'ĐỀ CƯƠNG NGHIÊN CỨU',
-  title: 'HƯỚNG DẪN VIẾT BÁO CÁO ĐỀ CƯƠNG NGHIÊN CỨU',
+  titleLine1: 'Hướng dẫn viết báo cáo',
+  titleLine2: 'đề cương NCKH',
+  title: 'Hướng dẫn viết báo cáo đề cương NCKH',
   subtitle: 'Học phần: Thực hành NCKH',
   openingNote:
-    'Đề cương trình bày kế hoạch nghiên cứu, không phải báo cáo kết quả. Hướng dẫn này minh họa bằng một đề tài cắt ngang đơn giản. Nếu sử dụng thiết kế khác, nhóm thống nhất với giảng viên những nội dung cần điều chỉnh.',
+    'Hướng dẫn này minh họa bằng một đề tài cắt ngang đơn giản. Nếu sử dụng thiết kế khác, nhóm thống nhất với giảng viên những nội dung cần điều chỉnh.',
 };
 
 export const GUIDE_SECTIONS: GuideSection[] = [
