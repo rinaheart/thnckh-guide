@@ -1,7 +1,7 @@
 # Security Specification — Discussion & Feedback (Firestore)
 
 ## 1. Data Invariants
-1. **Verified Google Identity Only**: Every write operation (`create`, `update`, `delete`) requires `request.auth != null && request.auth.token.email_verified == true`. Anonymous users are blocked.
+1. **Verified Google Identity Only**: Every write operation (`create`, `update`, `delete`) requires `request.auth != null && request.auth.token.email_verified == true && request.auth.token.firebase.sign_in_provider == 'google.com'`. Anonymous users and non-Google auth providers are blocked.
 2. **Zero Email Exposure & PII-Free Logging**: Email addresses are never stored in `comments`, `reactions`, `users`, or `rateLimits`, never permitted inside `displayName`, and never written to browser console logs. Private profiles in `/users/{userId}` are readable and writable only by the owner (`request.auth.uid == userId`) or an admin.
 3. **Token-Bound Display Name & Trusted Avatar Host**: On creation, `displayName` MUST match the verified Google ID token `name` claim (trimmed, `<= 80` chars, no `@`) or the safe fallback `'Người dùng Google'`; `photoURL` MUST be empty or match `request.auth.token.picture` on Google's official avatar CDN (`lh*.googleusercontent.com`).
 4. **Atomic 15-Second Per-UID Anti-Spam Rate Limit**: Creating a comment requires an atomic batch update to `/rateLimits/{uid}` with `lastCommentAt == request.time`, verified via `existsAfter()` / `getAfter()`. Non-admin users must wait at least `15s` between submissions (`request.time >= existing().lastCommentAt + duration.value(15, 's')`).
@@ -13,16 +13,18 @@
 10. **Deterministic Reaction Keys & Referential Integrity**: Every `/reactions/{reactionId}` document MUST have `reactionId == commentId + '_' + request.auth.uid`, `type == 'like'`, and reference an existing `published` comment via `get()`.
 11. **Path ID & Payload Boundary Guards**: All single-document operations validate `isValidId()` (`^[a-zA-Z0-9_\-]+$`, `<= 128` chars), strict key allowlists (`hasAll` + `hasOnly`), and explicit `.size()` bounds on every string. Static validators perform zero DB reads.
 
-## 2. The "Dirty Dozen" Adversarial Payloads (All MUST Return PERMISSION_DENIED)
+## 2. Adversarial Payloads (All MUST Return PERMISSION_DENIED)
 1. **Unverified Email Spoof**: Admin email in token with `email_verified: false` attempting to moderate a comment.
-2. **Identity Spoofing on Comment Create**: Authenticated user `uidA` creating a comment with `userId: "uidB"`.
-3. **Self-Assigned Admin Role**: Regular user creating a comment with `authorRole: "admin"`.
-4. **Shadow Field Injection**: Regular user creating a comment with extra field `isVerified: true`.
-5. **Client Timestamp Forgery**: Creating a comment with a backdated `createdAt` not equal to `request.time`.
-6. **Nested Reply (Level 2)**: Creating a reply whose `parentId` points to another reply (`parent.parentId != ''`).
-7. **Orphaned Reply**: Creating a reply whose `parentId` does not exist in `/comments`.
-8. **Content Resource Poisoning**: Creating a comment with `content` exceeding 1,500 characters or empty string (`< 2` chars).
-9. **Unauthorized Status Escalation / Terminal State Edit**: Regular user updating `status` to `"hidden"` or editing a comment whose existing `status == "hidden"`.
-10. **PII / Profile Cross-Read**: Authenticated user `uidA` reading `/users/uidB`.
-11. **Duplicate / Spoofed Reaction Key**: User `uidA` creating `/reactions/arbitrary_id` not matching `{commentId}_{uidA}`, or liking a non-existent comment.
-12. **Unfiltered Scraping of Hidden Comments**: Unauthenticated user listing `/comments` without `where('status', '==', 'published')`.
+2. **Non-Google Sign-In Provider**: Verified email account authenticated via `password` or another non-`google.com` provider attempting any write.
+3. **Identity Spoofing on Comment Create**: Authenticated user `uidA` creating a comment with `userId: "uidB"`, or spoofing `displayName` / untrusted `photoURL`.
+4. **Self-Assigned Admin Role**: Regular user creating a comment with `authorRole: "admin"`.
+5. **Shadow Field Injection**: Regular user creating a comment with extra field `isVerified: true`.
+6. **Client Timestamp Forgery**: Creating a comment with a backdated `createdAt` not equal to `request.time`.
+7. **Nested Reply (Level 2)**: Creating a reply whose `parentId` points to another reply (`parent.parentId != ''`).
+8. **Orphaned Reply**: Creating a reply whose `parentId` does not exist in `/comments`.
+9. **Content Resource Poisoning**: Creating a comment with `content` exceeding 1,500 characters or empty string (`< 2` chars).
+10. **Unauthorized Status Escalation / Terminal State Edit**: Regular user updating `status` to `"hidden"` or editing a comment whose existing `status == "hidden"`.
+11. **PII / Profile Cross-Read**: Authenticated user `uidA` reading `/users/uidB`.
+12. **Duplicate / Spoofed Reaction Key**: User `uidA` creating `/reactions/arbitrary_id` not matching `{commentId}_{uidA}`, liking a non-existent/hidden comment, or updating an existing reaction.
+13. **Unfiltered Scraping of Hidden Comments**: Unauthenticated user listing `/comments` without `where('status', '==', 'published')`.
+14. **Rate-Limit Bypass**: Creating a comment without an atomic `/rateLimits/{uid}` batch write, posting a second comment within 15 seconds, or deleting `/rateLimits/{uid}`.

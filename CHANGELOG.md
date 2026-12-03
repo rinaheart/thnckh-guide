@@ -10,6 +10,21 @@ Tất cả các thay đổi đáng chú ý của ứng dụng **Hướng dẫn V
 
 ---
 
+## [#20261203-0650] - 2026-12-03
+
+### Security (Bảo mật)
+- **Khắc phục toàn bộ cảnh báo lỗ hổng phụ thuộc (`bun audit`: 5 → 0):** Tách các gói chỉ phục vụ build/lint (`vite`, `@vitejs/plugin-react`, `@tailwindcss/vite`, `eslint`, `@firebase/eslint-plugin-security-rules`) sang `devDependencies`, đồng thời thiết lập `overrides` tương thích cho `@grpc/grpc-js` (`^1.14.0`) và `glob` (`^15.0.0`), loại bỏ hoàn toàn 1 cảnh báo High, 3 Moderate và 1 Low.
+- **Chặn CI khi phát sinh lỗ hổng mức High/Critical:** Thay `bun audit || true` bằng `bun audit --audit-level=high` trong `.github/workflows/ci.yml` và nâng cấp `actions/checkout@v6`, `actions/setup-java@v5` tương thích Node 24.
+- **Đồng bộ `security_spec.md`:** Bổ sung rõ ràng ràng buộc `request.auth.token.firebase.sign_in_provider == 'google.com'` và kịch bản kiểm tra nhà cung cấp đăng nhập ngoài Google.
+
+### Added (Tính năng mới)
+- **Mở rộng bộ kiểm thử Firestore Emulator (`tests/firestore.rules.test.ts`):** Bổ sung 9 nhóm kiểm thử nhánh mới (tổng 23 bài kiểm thử Emulator + 26 bài kiểm thử đơn vị/bất biến = 49 tests) phủ toàn diện việc chủ sở hữu sửa bình luận `published`, khóa chỉnh sửa bình luận `hidden`, chặn thay đổi trường bất biến (`displayName`, `authorRole`, `userId`, `createdAt`), chặn admin sửa nội dung bình luận người dùng, trả lời cấp 1/mồ côi, vòng đời `/reactions`, hồ sơ riêng tư `/users/{uid}`, truy vấn danh sách của admin/chủ sở hữu và khóa xóa `/rateLimits/{uid}`.
+
+### Changed (Cải tiến)
+- **Tối ưu phân tách gói JavaScript (`vite.config.ts`, `FirebaseErrorBoundary.tsx`):** Đọc `projectId`/`firestoreDatabaseId` trực tiếp từ `firebase-applet-config.json` để không kéo Firebase SDK vào gói khởi chạy chính, đồng thời cấu hình `build.rolldownOptions.output.codeSplitting` tách riêng `react-vendor`, `lucide-icons`, `firebase-auth`, `firebase-firestore` — giảm chunk khởi chạy chính từ ~1,172 kB xuống 171.3 kB (39.5 kB gzip) và loại bỏ cảnh báo chunk lớn hơn 500 kB.
+
+---
+
 ## [#20261203-0612] - 2026-12-03
 
 ### Security (Bảo mật)

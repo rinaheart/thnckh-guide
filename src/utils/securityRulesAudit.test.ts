@@ -66,3 +66,24 @@ test('wrangler.jsonc uses unified Bun frozen-lockfile build command (CFG-01)', (
   const wrangler = fs.readFileSync(path.join(rootDir, 'wrangler.jsonc'), 'utf8');
   assert.ok(wrangler.includes('bun install --frozen-lockfile && bun run build'));
 });
+
+test('CI workflow enforces high/critical vulnerability gate and Node 24-ready actions (CFG-03, CFG-04)', () => {
+  const ciYml = fs.readFileSync(path.join(rootDir, '.github/workflows/ci.yml'), 'utf8');
+  assert.equal(ciYml.includes('bun audit || true'), false);
+  assert.ok(ciYml.includes('bun audit --audit-level=high'));
+  assert.equal(ciYml.includes('actions/setup-java@v4'), false);
+  assert.equal(ciYml.includes('actions/checkout@v4'), false);
+});
+
+test('security_spec.md documents Google Sign-In provider constraint (DOC-01)', () => {
+  const spec = fs.readFileSync(path.join(rootDir, 'security_spec.md'), 'utf8');
+  assert.ok(spec.includes("request.auth.token.firebase.sign_in_provider == 'google.com'"));
+});
+
+test('tests/firestore.rules.test.ts covers owner edits, terminal hidden lock, reactions lifecycle, and /users profile rules (TEST-02)', () => {
+  const rulesTest = fs.readFileSync(path.join(rootDir, 'tests/firestore.rules.test.ts'), 'utf8');
+  assert.ok(rulesTest.includes('locks hidden comments against owner edits'));
+  assert.ok(rulesTest.includes('blocks owner from mutating immutable fields'));
+  assert.ok(rulesTest.includes('enforces reaction create on published comments'));
+  assert.ok(rulesTest.includes('enforces /users/{uid} token-bound create'));
+});

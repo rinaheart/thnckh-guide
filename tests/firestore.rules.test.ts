@@ -379,3 +379,364 @@ describe('Firestore Security Rules — Visibility, Replies, Reactions & Moderati
     await assertSucceeds(deleteDoc(doc(ownerDb, 'comments', 'cmt_mod')));
   });
 });
+
+describe('Firestore Security Rules — Owner Edits, Terminal Lock & Immutability (TEST-02)', () => {
+  it('allows owner to edit their own published comment when edited=true and rejects edited=false', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'comments', 'cmt_edit'), {
+        ...buildValidCommentPayload('uid_a'),
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      });
+    });
+
+    const ownerDb = testEnv.authenticatedContext('uid_a', googleTokenClaims()).firestore();
+
+    await assertFails(
+      updateDoc(doc(ownerDb, 'comments', 'cmt_edit'), {
+        content: 'Cố sửa nhưng giữ edited=false.',
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    await assertSucceeds(
+      updateDoc(doc(ownerDb, 'comments', 'cmt_edit'), {
+        content: 'Nội dung bình luận đã được cập nhật rõ ràng hơn.',
+        sectionTag: 'sec-2-2',
+        edited: true,
+        updatedAt: serverTimestamp(),
+      })
+    );
+  });
+
+  it('locks hidden comments against owner edits (terminal state locking)', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'comments', 'cmt_hidden_lock'), {
+        ...buildValidCommentPayload('uid_a', { status: 'hidden' }),
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      });
+    });
+
+    const ownerDb = testEnv.authenticatedContext('uid_a', googleTokenClaims()).firestore();
+    await assertFails(
+      updateDoc(doc(ownerDb, 'comments', 'cmt_hidden_lock'), {
+        content: 'Cố chỉnh sửa bình luận đã bị ẩn.',
+        edited: true,
+        updatedAt: serverTimestamp(),
+      })
+    );
+  });
+
+  it('blocks owner from mutating immutable fields (displayName, authorRole, userId, createdAt)', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'comments', 'cmt_immut'), {
+        ...buildValidCommentPayload('uid_a'),
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      });
+    });
+
+    const ownerDb = testEnv.authenticatedContext('uid_a', googleTokenClaims()).firestore();
+
+    await assertFails(
+      updateDoc(doc(ownerDb, 'comments', 'cmt_immut'), {
+        displayName: 'Tên Khác',
+        edited: true,
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    await assertFails(
+      updateDoc(doc(ownerDb, 'comments', 'cmt_immut'), {
+        authorRole: 'admin',
+        edited: true,
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    await assertFails(
+      updateDoc(doc(ownerDb, 'comments', 'cmt_immut'), {
+        userId: 'uid_b',
+        edited: true,
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    await assertFails(
+      updateDoc(doc(ownerDb, 'comments', 'cmt_immut'), {
+        createdAt: serverTimestamp(),
+        edited: true,
+        updatedAt: serverTimestamp(),
+      })
+    );
+  });
+
+  it('blocks non-owner edit/delete and prevents admin from altering user comment content', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'comments', 'cmt_other'), {
+        ...buildValidCommentPayload('uid_a'),
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      });
+    });
+
+    const otherDb = testEnv.authenticatedContext('uid_b', googleTokenClaims()).firestore();
+    await assertFails(
+      updateDoc(doc(otherDb, 'comments', 'cmt_other'), {
+        content: 'Sửa trái phép bình luận người khác.',
+        edited: true,
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(deleteDoc(doc(otherDb, 'comments', 'cmt_other')));
+
+    const bootstrapAdminDb = testEnv
+      .authenticatedContext(
+        'uid_bootstrap',
+        googleTokenClaims({ email: 'rinaheart@gmail.com' })
+      )
+      .firestore();
+    await assertFails(
+      updateDoc(doc(bootstrapAdminDb, 'comments', 'cmt_other'), {
+        content: 'Admin không được phép sửa nội dung gốc của tác giả.',
+        status: 'hidden',
+        updatedAt: serverTimestamp(),
+      })
+    );
+  });
+
+  it('allows valid 1-level reply to published parent and denies orphaned replies', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'comments', 'cmt_root'), {
+        ...buildValidCommentPayload('uid_a'),
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      });
+    });
+
+    const dbB = testEnv.authenticatedContext('uid_b', googleTokenClaims()).firestore();
+    const okReply = writeBatch(dbB);
+    okReply.set(doc(dbB, 'rateLimits', 'uid_b'), {
+      uid: 'uid_b',
+      lastCommentAt: serverTimestamp(),
+    });
+    okReply.set(
+      doc(dbB, 'comments', 'cmt_reply_ok'),
+      buildValidCommentPayload('uid_b', { parentId: 'cmt_root' })
+    );
+    await assertSucceeds(okReply.commit());
+
+    const dbC = testEnv.authenticatedContext('uid_c', googleTokenClaims()).firestore();
+    const orphanReply = writeBatch(dbC);
+    orphanReply.set(doc(dbC, 'rateLimits', 'uid_c'), {
+      uid: 'uid_c',
+      lastCommentAt: serverTimestamp(),
+    });
+    orphanReply.set(
+      doc(dbC, 'comments', 'cmt_reply_orphan'),
+      buildValidCommentPayload('uid_c', { parentId: 'cmt_does_not_exist' })
+    );
+    await assertFails(orphanReply.commit());
+  });
+});
+
+describe('Firestore Security Rules — Reactions, Private Profiles, List Queries & Rate-Limit Guards (TEST-02)', () => {
+  it('enforces reaction create on published comments, blocks hidden/update/non-owner delete, allows owner & admin delete', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'comments', 'cmt_like_pub'), {
+        ...buildValidCommentPayload('uid_owner'),
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      });
+      await setDoc(doc(db, 'comments', 'cmt_like_hid'), {
+        ...buildValidCommentPayload('uid_owner', { status: 'hidden' }),
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      });
+    });
+
+    const dbA = testEnv.authenticatedContext('uid_a', googleTokenClaims()).firestore();
+    const dbB = testEnv.authenticatedContext('uid_b', googleTokenClaims()).firestore();
+    const bootstrapAdminDb = testEnv
+      .authenticatedContext(
+        'uid_bootstrap',
+        googleTokenClaims({ email: 'rinaheart@gmail.com' })
+      )
+      .firestore();
+
+    await assertSucceeds(
+      setDoc(doc(dbA, 'reactions', 'cmt_like_pub_uid_a'), {
+        commentId: 'cmt_like_pub',
+        pagePath: 'guide',
+        userId: 'uid_a',
+        type: 'like',
+        createdAt: serverTimestamp(),
+      })
+    );
+
+    await assertFails(
+      setDoc(doc(dbA, 'reactions', 'cmt_like_hid_uid_a'), {
+        commentId: 'cmt_like_hid',
+        pagePath: 'guide',
+        userId: 'uid_a',
+        type: 'like',
+        createdAt: serverTimestamp(),
+      })
+    );
+
+    await assertFails(
+      updateDoc(doc(dbA, 'reactions', 'cmt_like_pub_uid_a'), {
+        type: 'like',
+      })
+    );
+
+    await assertFails(deleteDoc(doc(dbB, 'reactions', 'cmt_like_pub_uid_a')));
+    await assertSucceeds(deleteDoc(doc(dbA, 'reactions', 'cmt_like_pub_uid_a')));
+
+    await assertSucceeds(
+      setDoc(doc(dbB, 'reactions', 'cmt_like_pub_uid_b'), {
+        commentId: 'cmt_like_pub',
+        pagePath: 'guide',
+        userId: 'uid_b',
+        type: 'like',
+        createdAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(deleteDoc(doc(bootstrapAdminDb, 'reactions', 'cmt_like_pub_uid_b')));
+  });
+
+  it('enforces /users/{uid} token-bound create, self-read, valid update, and blocks spoofing/immutable edits', async () => {
+    const dbA = testEnv
+      .authenticatedContext('uid_a', googleTokenClaims({ name: 'Nguyễn Văn A' }))
+      .firestore();
+
+    await assertSucceeds(
+      setDoc(doc(dbA, 'users', 'uid_a'), {
+        uid: 'uid_a',
+        displayName: 'Nguyễn Văn A',
+        photoURL: TRUSTED_AVATAR,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    await assertSucceeds(getDoc(doc(dbA, 'users', 'uid_a')));
+
+    await assertSucceeds(
+      updateDoc(doc(dbA, 'users', 'uid_a'), {
+        photoURL: '',
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    await assertFails(
+      updateDoc(doc(dbA, 'users', 'uid_a'), {
+        displayName: 'Giả Mạo Hồ Sơ',
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    await assertFails(
+      updateDoc(doc(dbA, 'users', 'uid_a'), {
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    const dbB = testEnv
+      .authenticatedContext('uid_b', googleTokenClaims({ name: 'Trần Thị B' }))
+      .firestore();
+    await assertFails(
+      setDoc(doc(dbB, 'users', 'uid_b'), {
+        uid: 'uid_b',
+        displayName: 'Không Khớp Token',
+        photoURL: TRUSTED_AVATAR,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+  });
+
+  it('allows bootstrap admin full comment list and owner own-comment list while blocking cross-user hidden list', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'comments', 'cmt_l_pub'), {
+        ...buildValidCommentPayload('uid_a'),
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      });
+      await setDoc(doc(db, 'comments', 'cmt_l_hid'), {
+        ...buildValidCommentPayload('uid_a', { status: 'hidden' }),
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      });
+    });
+
+    const bootstrapAdminDb = testEnv
+      .authenticatedContext(
+        'uid_bootstrap',
+        googleTokenClaims({ email: 'rinaheart@gmail.com' })
+      )
+      .firestore();
+    await assertSucceeds(getDocs(collection(bootstrapAdminDb, 'comments')));
+
+    const ownerDb = testEnv.authenticatedContext('uid_a', googleTokenClaims()).firestore();
+    await assertSucceeds(
+      getDocs(query(collection(ownerDb, 'comments'), where('userId', '==', 'uid_a')))
+    );
+
+    const otherDb = testEnv.authenticatedContext('uid_b', googleTokenClaims()).firestore();
+    await assertFails(
+      getDocs(query(collection(otherDb, 'comments'), where('userId', '==', 'uid_a')))
+    );
+  });
+
+  it('blocks deleting /rateLimits/{uid} and allows bootstrap admin back-to-back admin comments', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'rateLimits', 'uid_a'), {
+        uid: 'uid_a',
+        lastCommentAt: Timestamp.now(),
+      });
+    });
+
+    const dbA = testEnv.authenticatedContext('uid_a', googleTokenClaims()).firestore();
+    await assertFails(deleteDoc(doc(dbA, 'rateLimits', 'uid_a')));
+
+    const adminDb = testEnv
+      .authenticatedContext(
+        'uid_bootstrap',
+        googleTokenClaims({ email: 'rinaheart@gmail.com', name: 'Quản trị viên' })
+      )
+      .firestore();
+
+    const adminBatch1 = writeBatch(adminDb);
+    adminBatch1.set(doc(adminDb, 'rateLimits', 'uid_bootstrap'), {
+      uid: 'uid_bootstrap',
+      lastCommentAt: serverTimestamp(),
+    });
+    adminBatch1.set(
+      doc(adminDb, 'comments', 'cmt_admin_1'),
+      buildValidCommentPayload('uid_bootstrap', {
+        displayName: 'Quản trị viên',
+        authorRole: 'admin',
+      })
+    );
+    await assertSucceeds(adminBatch1.commit());
+
+    const adminBatch2 = writeBatch(adminDb);
+    adminBatch2.set(doc(adminDb, 'rateLimits', 'uid_bootstrap'), {
+      uid: 'uid_bootstrap',
+      lastCommentAt: serverTimestamp(),
+    });
+    adminBatch2.set(
+      doc(adminDb, 'comments', 'cmt_admin_2'),
+      buildValidCommentPayload('uid_bootstrap', {
+        displayName: 'Quản trị viên',
+        authorRole: 'admin',
+      })
+    );
+    await assertSucceeds(adminBatch2.commit());
+  });
+});

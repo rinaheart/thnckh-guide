@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -37,18 +37,18 @@ jobs:
       - name: Build production bundle
         run: bun run build
 
-      - name: Dependency vulnerability audit (advisory report)
-        run: bun audit || true
+      - name: Dependency vulnerability gate (fail on high/critical)
+        run: bun audit --audit-level=high
 
   firestore-rules-emulator:
     name: Firestore Rules Emulator Integration Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Java 21 (for Firebase Emulator)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'

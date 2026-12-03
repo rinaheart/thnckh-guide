@@ -4,7 +4,7 @@
 
 - **Trang triển khai:** [https://decuong.tdy.io.vn/](https://decuong.tdy.io.vn/)
 - **Phiên bản tài liệu:** `#2026-12-01`
-- **Phiên bản ứng dụng:** `#20261203-0612`
+- **Phiên bản ứng dụng:** `#20261203-0650`
 
 ![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
@@ -106,13 +106,16 @@ npm run preview
 ### Kiểm thử & Kiểm tra bảo mật Rules
 
 ```bash
-# Chạy toàn bộ kiểm thử đơn vị và kiểm tra bất biến bảo mật (23 tests)
+# Chạy toàn bộ kiểm thử đơn vị và kiểm tra bất biến bảo mật (26 tests)
 bun run test
 
 # Kiểm tra cú pháp & lỗ hổng Firestore Security Rules
 bun run lint:rules
 
-# Chạy bộ kiểm thử tích hợp thực tế trên Firebase Emulator (yêu cầu Java 21 + Firebase CLI)
+# Kiểm tra lỗ hổng gói phụ thuộc (mức High/Critical)
+bun audit --audit-level=high
+
+# Chạy bộ kiểm thử tích hợp thực tế trên Firebase Emulator (23 tests, yêu cầu Java 21 + Firebase CLI)
 bun run test:rules
 ```
 
@@ -136,7 +139,7 @@ bun run test:rules
 
 Dự án đã cấu hình sẵn [`wrangler.jsonc`](./wrangler.jsonc) để triển khai SPA tĩnh từ thư mục `./dist`:
 
-- **Build command:** `npm run build`
+- **Build command:** `bun install --frozen-lockfile && bun run build`
 - **Output directory:** `dist`
 - **SPA Fallback:** `not_found_handling: "single-page-application"`
 

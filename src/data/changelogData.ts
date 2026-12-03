@@ -19,6 +19,33 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
+    version: '#20261203-0650',
+    dateLabel: '03/12/2026',
+    sections: [
+      {
+        category: 'improvements',
+        label: 'Cải tiến',
+        items: [
+          {
+            lead: 'Làm sạch toàn bộ cảnh báo lỗ hổng phụ thuộc & siết chặt CI',
+            detail:
+              'Tách rõ gói build/lint sang devDependencies, cập nhật overrides an toàn cho các gói bắc cầu (@grpc/grpc-js, glob) đưa bun audit về 0 lỗ hổng, bật chặn CI khi có lỗ hổng High/Critical và nâng cấp GitHub Actions lên bản chạy Node 24.',
+          },
+          {
+            lead: 'Tối ưu tốc độ tải trang bằng tách gói (code-splitting)',
+            detail:
+              'Tách Firebase SDK khỏi gói khởi chạy chính của ứng dụng và chia riêng nhóm chunk React, Lucide, Firebase Auth và Cloud Firestore, giảm dung lượng gói chính xuống dưới 180 kB (~40 kB gzip).',
+          },
+          {
+            lead: 'Mở rộng kiểm thử quy tắc bảo mật & đồng bộ tài liệu',
+            detail:
+              'Bổ sung bộ kiểm thử Emulator cho sửa bình luận, khóa bình luận đã ẩn, tính bất biến trường dữ liệu, vòng đời lượt thích, hồ sơ /users và đồng bộ đặc tả security_spec.md.',
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: '#20261203-0612',
     dateLabel: '03/12/2026',
     sections: [

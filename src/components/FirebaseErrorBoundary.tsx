@@ -1,7 +1,10 @@
 import React from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
-import { FIREBASE_DATABASE_ID, FIREBASE_PROJECT_ID } from '../firebase';
+import firebaseConfig from '../../firebase-applet-config.json';
 import { isQuotaExceededError } from '../utils/commentValidation';
+
+const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
+const FIREBASE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
 
 interface FirebaseErrorBoundaryProps {
   children: React.ReactNode;

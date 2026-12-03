@@ -9,7 +9,7 @@ export const APP_META = {
   institution: 'Trường Đại học Y - Dược, Đại học Huế',
   program: 'Hệ Cao đẳng: ĐD, HS, DS, XN',
   guideVersion: '#2026-12-01',
-  updatedYmd: '20261203-0612',
+  updatedYmd: '20261203-0650',
   hueJmpUrl: 'https://huejmp.vn/index.php/journal/refercences',
   guidePdfUrl: '/downloads/Huong-dan-viet-De-cuong-NCKH-SV-2026.pdf',
 } as const;
