@@ -2,7 +2,13 @@ import React, { useState } from 'react';
 import { Download, Share, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
-export const PWAInstallButton: React.FC = () => {
+interface PWAInstallButtonProps {
+  variant?: 'header' | 'action';
+}
+
+export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
+  variant = 'header',
+}) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
@@ -10,16 +16,25 @@ export const PWAInstallButton: React.FC = () => {
     return null;
   }
 
+  const isAction = variant === 'action';
+
   if (isInstallable) {
     return (
       <button
         type="button"
         onClick={install}
-        className="inline-flex items-center gap-1.5 min-h-11 sm:min-h-10 px-3.5 sm:px-3 py-1.5 text-xs font-medium rounded-lg bg-[#1B365D] text-white hover:bg-[#152B4A] dark:bg-blue-600 dark:hover:bg-blue-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        className={
+          isAction
+            ? 'inline-flex items-center justify-center gap-2 w-full min-h-11 sm:min-h-10 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B365D] dark:focus-visible:ring-blue-400'
+            : 'inline-flex items-center gap-1.5 min-h-11 sm:min-h-10 px-3.5 sm:px-3 py-1.5 text-xs font-medium rounded-lg bg-[#1B365D] text-white hover:bg-[#152B4A] dark:bg-blue-600 dark:hover:bg-blue-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+        }
         aria-label="Cài đặt ứng dụng vào màn hình chính"
       >
-        <Download className="w-3.5 h-3.5" aria-hidden="true" />
-        <span>Cài app</span>
+        <Download
+          className={isAction ? 'w-4 h-4 shrink-0' : 'w-3.5 h-3.5'}
+          aria-hidden="true"
+        />
+        <span>Cài App</span>
       </button>
     );
   }
@@ -30,11 +45,18 @@ export const PWAInstallButton: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="inline-flex items-center gap-1.5 min-h-11 sm:min-h-10 px-3.5 sm:px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className={
+            isAction
+              ? 'inline-flex items-center justify-center gap-2 w-full min-h-11 sm:min-h-10 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B365D] dark:focus-visible:ring-blue-400'
+              : 'inline-flex items-center gap-1.5 min-h-11 sm:min-h-10 px-3.5 sm:px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+          }
           aria-label="Hướng dẫn thêm vào màn hình chính trên iOS"
         >
-          <Share className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Cài iOS</span>
+          <Share
+            className={isAction ? 'w-4 h-4 shrink-0' : 'w-3.5 h-3.5'}
+            aria-hidden="true"
+          />
+          <span>{isAction ? 'Cài App' : 'Cài iOS'}</span>
         </button>
 
         {showIOSGuide && (

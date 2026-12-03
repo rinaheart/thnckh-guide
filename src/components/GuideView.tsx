@@ -5,7 +5,6 @@ import {
   ExternalLink,
   FileDown,
   Link2,
-  Printer,
 } from 'lucide-react';
 import { APP_META } from '../config';
 import {
@@ -17,6 +16,7 @@ import {
   GuideTableData,
 } from '../data/guideData';
 import { QUICK_CHECK_ITEMS } from '../data/rubricData';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 import { PWAInstallButton } from './PWAInstallButton';
 import { GuideTocList, getGuideTocEntries } from './GuideToc';
 import { SectionComments } from './SectionComments';
@@ -35,6 +35,8 @@ export const GuideView: React.FC<GuideViewProps> = ({
   onJumpToChecklist,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const { isInstallable, isInstalled, isIOS } = usePWAInstall();
+  const showInstallAction = !isInstalled && (isInstallable || isIOS);
 
   const tocEntries = useMemo(() => getGuideTocEntries(), []);
 
@@ -229,32 +231,32 @@ export const GuideView: React.FC<GuideViewProps> = ({
               </div>
 
               {/* Primary Document Actions */}
-              <div className="no-print mt-5 flex flex-col items-center gap-2.5">
-                <div className="grid grid-cols-2 gap-2.5 w-full max-w-[300px]">
+              <div className="no-print mt-5 flex justify-center">
+                {showInstallAction ? (
+                  <div className="grid grid-cols-2 gap-2.5 w-full max-w-[320px]">
+                    <a
+                      href={APP_META.guidePdfUrl}
+                      download="Huong-dan-viet-De-cuong-NCKH-SV-2026.pdf"
+                      aria-label="Tải PDF hướng dẫn"
+                      className="inline-flex items-center justify-center gap-2 w-full min-h-11 sm:min-h-10 px-4 py-2 rounded-lg border border-transparent bg-[#1B365D] dark:bg-blue-600 text-white text-sm font-medium hover:bg-[#152B4A] dark:hover:bg-blue-500 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B365D] dark:focus-visible:ring-blue-400 focus-visible:ring-offset-2"
+                    >
+                      <FileDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Tải PDF</span>
+                    </a>
+
+                    <PWAInstallButton variant="action" />
+                  </div>
+                ) : (
                   <a
                     href={APP_META.guidePdfUrl}
                     download="Huong-dan-viet-De-cuong-NCKH-SV-2026.pdf"
-                    aria-label="Tải PDF hướng dẫn để in"
-                    className="inline-flex items-center justify-center gap-2 w-full min-h-11 sm:min-h-10 px-4 py-2 rounded-lg border border-transparent bg-[#1B365D] dark:bg-blue-600 text-white text-sm font-medium hover:bg-[#152B4A] dark:hover:bg-blue-500 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B365D] dark:focus-visible:ring-blue-400 focus-visible:ring-offset-2"
+                    aria-label="Tải PDF hướng dẫn"
+                    className="inline-flex items-center justify-center gap-2 min-w-[152px] min-h-11 sm:min-h-10 px-5 py-2 rounded-lg border border-transparent bg-[#1B365D] dark:bg-blue-600 text-white text-sm font-medium hover:bg-[#152B4A] dark:hover:bg-blue-500 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B365D] dark:focus-visible:ring-blue-400 focus-visible:ring-offset-2"
                   >
                     <FileDown className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Tải PDF</span>
                   </a>
-
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    aria-label="In tài liệu"
-                    className="inline-flex items-center justify-center gap-2 w-full min-h-11 sm:min-h-10 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B365D] dark:focus-visible:ring-blue-400"
-                  >
-                    <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>In</span>
-                  </button>
-                </div>
-
-                <div className="sm:hidden empty:hidden">
-                  <PWAInstallButton />
-                </div>
+                )}
               </div>
             </div>
 
