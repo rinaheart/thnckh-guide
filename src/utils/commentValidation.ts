@@ -44,7 +44,7 @@ export function sanitizeDisplayName(rawName?: string | null): string {
  */
 export function sanitizePhotoUrl(rawUrl?: string | null): string {
   const cleaned = (rawUrl ?? '').trim();
-  if (!cleaned || cleaned.length > PHOTO_URL_MAX_LENGTH) {
+  if (!cleaned || cleaned.length > PHOTO_URL_MAX_LENGTH || /\s/.test(cleaned)) {
     return '';
   }
   try {

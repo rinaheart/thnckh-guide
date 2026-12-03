@@ -67,12 +67,15 @@ test('wrangler.jsonc uses unified Bun frozen-lockfile build command (CFG-01)', (
   assert.ok(wrangler.includes('bun install --frozen-lockfile && bun run build'));
 });
 
-test('CI workflow enforces high/critical vulnerability gate and Node 24-ready actions (CFG-03, CFG-04)', () => {
+test('CI workflow enforces high/critical vulnerability gate, pinned toolchains, and Node 24-ready actions (CFG-03, CFG-04, CFG-05, CFG-06)', () => {
   const ciYml = fs.readFileSync(path.join(rootDir, '.github/workflows/ci.yml'), 'utf8');
   assert.equal(ciYml.includes('bun audit || true'), false);
   assert.ok(ciYml.includes('bun audit --audit-level=high'));
   assert.equal(ciYml.includes('actions/setup-java@v4'), false);
   assert.equal(ciYml.includes('actions/checkout@v4'), false);
+  assert.equal(ciYml.includes('bun-version: latest'), false);
+  assert.match(ciYml, /bun-version:\s*'[0-9]+\.[0-9]+\.[0-9]+'/);
+  assert.match(ciYml, /firebase-tools@[0-9]+\.[0-9]+\.[0-9]+/);
 });
 
 test('security_spec.md documents Google Sign-In provider constraint (DOC-01)', () => {
@@ -86,4 +89,24 @@ test('tests/firestore.rules.test.ts covers owner edits, terminal hidden lock, re
   assert.ok(rulesTest.includes('blocks owner from mutating immutable fields'));
   assert.ok(rulesTest.includes('enforces reaction create on published comments'));
   assert.ok(rulesTest.includes('enforces /users/{uid} token-bound create'));
+});
+
+test('frontend discussion rendering avoids dangerous HTML/script sinks and defers Firebase SDK load', () => {
+  const discussionTsx = fs.readFileSync(
+    path.join(rootDir, 'src/components/DiscussionSection.tsx'),
+    'utf8'
+  );
+  const appTsx = fs.readFileSync(path.join(rootDir, 'src/App.tsx'), 'utf8');
+  const boundaryTsx = fs.readFileSync(
+    path.join(rootDir, 'src/components/FirebaseErrorBoundary.tsx'),
+    'utf8'
+  );
+
+  assert.equal(discussionTsx.includes('dangerouslySetInnerHTML'), false);
+  assert.equal(discussionTsx.includes('innerHTML'), false);
+  assert.equal(discussionTsx.includes('document.write'), false);
+  assert.equal(discussionTsx.includes('eval('), false);
+
+  assert.ok(appTsx.includes('IntersectionObserver'));
+  assert.equal(boundaryTsx.includes("from '../firebase'"), false);
 });

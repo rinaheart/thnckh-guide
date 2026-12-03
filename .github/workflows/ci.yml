@@ -20,7 +20,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: '1.4.5'
 
       - name: Install dependencies (frozen lockfile)
         run: bun install --frozen-lockfile
@@ -56,13 +56,13 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: '1.4.5'
 
       - name: Install dependencies (frozen lockfile)
         run: bun install --frozen-lockfile
 
-      - name: Install Firebase CLI
-        run: npm install -g firebase-tools
+      - name: Install Firebase CLI (pinned version)
+        run: npm install -g --no-audit --no-fund firebase-tools@15.37.0
 
       - name: Run Firestore Rules integration tests in Emulator
         run: firebase emulators:exec --only firestore --project demo-thnckh-guide "npx tsx --test tests/firestore.rules.test.ts"

@@ -4,7 +4,7 @@
 
 - **Trang triển khai:** [https://decuong.tdy.io.vn/](https://decuong.tdy.io.vn/)
 - **Phiên bản tài liệu:** `#2026-12-01`
-- **Phiên bản ứng dụng:** `#20261203-0650`
+- **Phiên bản ứng dụng:** `#20261203-1111`
 
 ![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
@@ -106,7 +106,7 @@ npm run preview
 ### Kiểm thử & Kiểm tra bảo mật Rules
 
 ```bash
-# Chạy toàn bộ kiểm thử đơn vị và kiểm tra bất biến bảo mật (26 tests)
+# Chạy toàn bộ kiểm thử đơn vị và kiểm tra bất biến bảo mật (28 tests)
 bun run test
 
 # Kiểm tra cú pháp & lỗ hổng Firestore Security Rules
@@ -114,6 +114,9 @@ bun run lint:rules
 
 # Kiểm tra lỗ hổng gói phụ thuộc (mức High/Critical)
 bun audit --audit-level=high
+
+# Xác minh tiêu đề bảo mật HTTP trực tiếp trên production
+bun run verify:headers
 
 # Chạy bộ kiểm thử tích hợp thực tế trên Firebase Emulator (23 tests, yêu cầu Java 21 + Firebase CLI)
 bun run test:rules

@@ -10,6 +10,31 @@ Tất cả các thay đổi đáng chú ý của ứng dụng **Hướng dẫn V
 
 ---
 
+## [#20261203-1111] - 2026-12-03
+
+### Changed (Cải tiến)
+- **Đồng bộ Favicon, Logo & Bộ biểu tượng PWA theo giao diện Sáng / Tối (`public/icon.svg`, `src/components/BrandLogo.tsx`, `src/hooks/useTheme.ts`):**
+  - Cập nhật `public/icon.svg` theo mẫu vector mới tích hợp `@media (prefers-color-scheme: dark)` và đồng bộ trực tiếp favicon trên thẻ trình duyệt cùng `meta[name="theme-color"]` khi người dùng chuyển đổi nút Sáng/Tối.
+  - Bổ sung biểu tượng `<BrandLogo />` chuyển màu mượt theo theme tại thanh tiêu đề chính (`Header.tsx`) và ngăn kéo mục lục (`GuideToc.tsx`).
+  - Tạo lại toàn bộ bộ ảnh đại diện PWA độ phân giải cao (`apple-touch-icon.png` 180×180, `pwa-192x192.png` 192×192, `pwa-512x512.png` 512×512, `pwa-maskable-512x512.png` 512×512) theo thiết kế mới.
+
+---
+
+## [#20261203-0852] - 2026-12-03
+
+### Changed (Cải tiến)
+- **Trì hoãn tải các chunk Firebase khi chưa cuộn tới khu vực Thảo luận (`src/App.tsx`):** Dùng `IntersectionObserver` (`rootMargin: 360px`) kết hợp hỗ trợ deep link `#sec-thao-luan` và nút **Mở khu vực thảo luận** để trang không tải các gói `firebase-firestore`, `firebase-auth`, `DiscussionSection` ngay lúc hiển thị màn hình đầu tiên.
+- **Khóa phiên bản toolchain CI (`CFG-05`, `CFG-06`):** Cố định `bun-version: '1.4.5'` và `firebase-tools@15.37.0` trong `.github/workflows/ci.yml` giúp bản dựng và bộ kiểm thử Emulator tái lập ổn định.
+
+### Added (Tính năng mới)
+- **Script xác minh HTTP Security Headers trên production (`scripts/verify-prod-headers.mjs` / `bun run verify:headers`):** Kiểm tra tự động 7 tiêu chí tiêu đề bảo mật trực tiếp trên `https://decuong.tdy.io.vn/` (`CSP` không có `'unsafe-inline'` trong `script-src`, `img-src`, `HSTS`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`).
+- **Mở rộng kiểm thử bảo mật frontend (`src/utils/commentValidation.test.ts`, `src/utils/securityRulesAudit.test.ts`):** Bổ sung kiểm tra chặn URI nguy hiểm (`javascript:`, `data:image/svg+xml`, ký tự xuống dòng), kiểm tra phân loại lỗi hạn mức/chống spam, xác minh không dùng sink HTML thô trong `DiscussionSection` và kiểm tra cơ chế trì hoãn tải Firebase (28 unit/invariant tests + 23 Emulator tests = 51 tests).
+
+### Security (Bảo mật)
+- **Cập nhật `SECURITY.md`:** Bổ sung hướng dẫn chạy `bun run verify:headers`, nêu rõ giới hạn gói Spark và quy trình từng bước chuyển sang Firebase Custom Claims khi nâng cấp backend.
+
+---
+
 ## [#20261203-0650] - 2026-12-03
 
 ### Security (Bảo mật)

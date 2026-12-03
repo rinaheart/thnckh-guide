@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { APP_META } from './config';
 import { ChecklistView } from './components/ChecklistView';
 import { FirebaseErrorBoundary } from './components/FirebaseErrorBoundary';
@@ -36,6 +36,11 @@ export default function App() {
   const [activeSectionId, setActiveSectionId] = useState<string>(
     GUIDE_SECTIONS[0].sectionId
   );
+  const [shouldLoadDiscussion, setShouldLoadDiscussion] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.location.hash === '#sec-thao-luan';
+  });
+  const discussionContainerRef = useRef<HTMLDivElement | null>(null);
   const { theme, toggleTheme } = useTheme();
 
   const [checklistState, setChecklistState] =
@@ -64,7 +69,10 @@ export default function App() {
     const syncFromHash = () => {
       const hash = window.location.hash.replace(/^#/, '');
       if (!hash) return;
-      if (hash.startsWith('sec-')) {
+      if (hash === 'sec-thao-luan') {
+        setShouldLoadDiscussion(true);
+        scrollToElementId('sec-thao-luan');
+      } else if (hash.startsWith('sec-')) {
         setActiveTab('guide');
         setActiveSectionId(hash);
         scrollToElementId(hash);
@@ -78,6 +86,30 @@ export default function App() {
     window.addEventListener('hashchange', syncFromHash);
     return () => window.removeEventListener('hashchange', syncFromHash);
   }, [scrollToElementId]);
+
+  // Defer downloading Firebase Auth/Firestore chunks until discussion enters viewport buffer
+  useEffect(() => {
+    if (shouldLoadDiscussion) return;
+    const node = discussionContainerRef.current;
+    if (!node) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setShouldLoadDiscussion(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldLoadDiscussion(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '360px 0px' }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [shouldLoadDiscussion, activeTab]);
 
   // Global Ctrl+K / Cmd+K shortcut to open quick search
   useEffect(() => {
@@ -118,6 +150,7 @@ export default function App() {
 
   const handleOpenGuideSection = (sectionId: string) => {
     if (sectionId === 'sec-thao-luan') {
+      setShouldLoadDiscussion(true);
       window.history.replaceState(null, '', '#sec-thao-luan');
       scrollToElementId('sec-thao-luan');
       return;
@@ -206,26 +239,50 @@ export default function App() {
             )}
             <div className={activeTab === 'guide' ? 'min-w-0 flex-1' : ''}>
               <div
+                ref={discussionContainerRef}
                 className={`${
                   activeTab === 'guide' ? 'mx-auto max-w-[74ch]' : ''
                 } rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 px-4 py-5 sm:px-8 sm:py-7`}
               >
-                <FirebaseErrorBoundary>
-                  <React.Suspense
-                    fallback={
-                      <section
-                        id="sec-thao-luan"
-                        className="text-sm text-slate-500 dark:text-slate-400"
-                      >
-                        Đang tải khu vực thảo luận & góp ý...
-                      </section>
-                    }
+                {shouldLoadDiscussion ? (
+                  <FirebaseErrorBoundary>
+                    <React.Suspense
+                      fallback={
+                        <section
+                          id="sec-thao-luan"
+                          className="text-sm text-slate-500 dark:text-slate-400"
+                        >
+                          Đang tải khu vực thảo luận & góp ý...
+                        </section>
+                      }
+                    >
+                      <DiscussionSection
+                        onJumpToSection={handleOpenGuideSection}
+                      />
+                    </React.Suspense>
+                  </FirebaseErrorBoundary>
+                ) : (
+                  <section
+                    id="sec-thao-luan"
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
                   >
-                    <DiscussionSection
-                      onJumpToSection={handleOpenGuideSection}
-                    />
-                  </React.Suspense>
-                </FirebaseErrorBoundary>
+                    <div className="space-y-1">
+                      <h2 className="text-base sm:text-lg font-bold text-[#1B365D] dark:text-slate-100">
+                        Thảo luận & Góp ý
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                        Khu vực bình luận sẽ tự động tải khi bạn cuộn tới cuối trang để tối ưu tốc độ truy cập.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShouldLoadDiscussion(true)}
+                      className="inline-flex items-center justify-center min-h-10 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-xs sm:text-sm font-medium text-[#1B365D] dark:text-blue-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                    >
+                      Mở khu vực thảo luận
+                    </button>
+                  </section>
+                )}
               </div>
             </div>
           </div>

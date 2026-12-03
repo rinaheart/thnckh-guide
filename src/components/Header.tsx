@@ -1,6 +1,7 @@
 import React from 'react';
 import { BookOpen, CheckSquare, Menu, Moon, Search, Sun, Wrench } from 'lucide-react';
 import { ThemeMode } from '../hooks/useTheme';
+import { BrandLogo } from './BrandLogo';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export type ActiveTab = 'guide' | 'checklist' | 'tools';
@@ -48,7 +49,7 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="no-print sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur-sm">
       {/* Main 1-row 3-zone header bar (56px height) */}
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 h-14 flex items-center justify-between gap-4 md:gap-8">
-        {/* Zone 1: Always-visible Menu icon + Single-line Brand Wordmark */}
+        {/* Zone 1: Always-visible Menu icon + Brand Logo & Single-line Brand Wordmark */}
         <div className="flex items-center gap-1.5 min-w-0 shrink-0">
           <button
             type="button"
@@ -62,9 +63,10 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => onTabChange('guide')}
-            className="inline-flex items-center min-h-11 sm:min-h-9 px-1 text-left font-serif text-base sm:text-lg font-bold tracking-tight text-[#1B365D] dark:text-slate-100 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B365D] dark:focus-visible:ring-blue-400 rounded"
+            className="inline-flex items-center gap-2 min-h-11 sm:min-h-9 px-1 text-left font-serif text-base sm:text-lg font-bold tracking-tight text-[#1B365D] dark:text-slate-100 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B365D] dark:focus-visible:ring-blue-400 rounded"
           >
-            Đề cương NCKH
+            <BrandLogo className="w-7 h-7 sm:w-7 sm:h-7 shrink-0" />
+            <span>Đề cương NCKH</span>
           </button>
         </div>
 

@@ -11,7 +11,8 @@
     "lint": "tsc --noEmit",
     "lint:rules": "eslint firestore.rules",
     "test": "tsx --test src/utils/rubricEngine.test.ts src/utils/sampleSize.test.ts src/utils/commentValidation.test.ts src/utils/securityRulesAudit.test.ts",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-thnckh-guide \"npx tsx --test tests/firestore.rules.test.ts\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-thnckh-guide \"npx tsx --test tests/firestore.rules.test.ts\"",
+    "verify:headers": "node scripts/verify-prod-headers.mjs"
   },
   "dependencies": {
     "firebase": "^13.4.0",

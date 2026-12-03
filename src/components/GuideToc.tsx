@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { X } from 'lucide-react';
 import { GUIDE_SECTIONS, GuideSection } from '../data/guideData';
+import { BrandLogo } from './BrandLogo';
 
 export interface TocEntry {
   sectionId: string;
@@ -135,9 +136,12 @@ export const GuideTocDrawer: React.FC<GuideTocDrawerProps> = ({
       />
       <div className="relative z-10 w-[85vw] max-w-xs h-full bg-white dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 flex flex-col shadow-2xl">
         <div className="flex items-center justify-between px-4 h-14 border-b border-slate-200 dark:border-slate-800 shrink-0">
-          <span className="font-serif text-sm font-bold text-[#1B365D] dark:text-slate-100">
-            Mục lục tài liệu
-          </span>
+          <div className="flex items-center gap-2 min-w-0">
+            <BrandLogo className="w-6 h-6 shrink-0" />
+            <span className="font-serif text-sm font-bold text-[#1B365D] dark:text-slate-100 truncate">
+              Mục lục tài liệu
+            </span>
+          </div>
           <button
             type="button"
             onClick={onClose}

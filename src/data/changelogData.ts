@@ -19,6 +19,45 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
+    version: '#20261203-1111',
+    dateLabel: '03/12/2026',
+    sections: [
+      {
+        category: 'improvements',
+        label: 'Cải tiến',
+        items: [
+          {
+            lead: 'Đồng bộ Favicon, Logo & Bộ biểu tượng PWA theo giao diện Sáng / Tối',
+            detail:
+              'Cập nhật biểu tượng vector mới tự động chuyển màu theo chế độ Sáng (#FFFFFF / #0F172A) và Tối (#1c1c1e / #FFFFFF) trên thanh đầu trang, ngăn kéo mục lục, favicon trình duyệt và bộ ảnh đại diện PWA (180px, 192px, 512px, maskable).',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    version: '#20261203-0852',
+    dateLabel: '03/12/2026',
+    sections: [
+      {
+        category: 'improvements',
+        label: 'Cải tiến',
+        items: [
+          {
+            lead: 'Trì hoãn tải Firebase SDK cho đến khi cuộn tới mục Thảo luận',
+            detail:
+              'Sử dụng IntersectionObserver (kèm nút mở chủ động và hỗ trợ liên kết #sec-thao-luan) để không tải trước các gói Firebase ở lần hiển thị đầu, tăng tốc độ tải trang trên mạng di động.',
+          },
+          {
+            lead: 'Khóa phiên bản công cụ CI & bổ sung script xác minh header thực tế',
+            detail:
+              'Pin cố định phiên bản Bun (1.4.5) và Firebase CLI (15.37.0) trong GitHub Actions CI, bổ sung lệnh verify:headers kiểm tra trực tiếp tiêu đề bảo mật trên domain production và mở rộng kiểm thử bảo mật frontend.',
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: '#20261203-0650',
     dateLabel: '03/12/2026',
     sections: [
